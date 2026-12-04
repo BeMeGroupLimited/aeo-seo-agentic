@@ -212,7 +212,7 @@ describe("template fit: a post type only when the knowledge can support it", () 
 
 	it("keeps stats when the knowledge has three relevant figures", async () => {
 		const kw = await proposed(
-			["The Acme habit tracker costs $9 per month on Basic and $19 per month on Pro.", "An annual Acme habit tracker plan saves 20% against monthly billing."],
+			["The Acme habit tracker costs $9 per month on Basic and $19 per month on Pro.", "On the annual plan the Acme habit tracker costs 20% less per month than with monthly billing."],
 			ask("How much does the Acme habit tracker cost per month?", "stats"),
 		);
 		expect(kw.template).toBe("stats");
