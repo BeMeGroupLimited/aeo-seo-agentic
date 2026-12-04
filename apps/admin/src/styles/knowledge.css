@@ -1,0 +1,225 @@
+/* Knowledge and the brand pack. Tokens only. */
+
+.kn-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-6);
+	min-height: 2.25rem;
+	margin: calc(var(--space-4) * -1) 0 var(--space-4);
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+}
+
+.kn-source {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.kn-source-label {
+	color: var(--color-text-secondary);
+}
+
+.kn-source-value {
+	color: var(--color-text);
+}
+
+.kn-search {
+	width: 16rem;
+}
+
+.kn-found {
+	padding: var(--space-3) 0 0;
+	font-size: var(--text-secondary);
+	color: var(--color-text-secondary);
+}
+
+.kn-list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.kn-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	gap: var(--space-1);
+	padding: var(--space-3) 0;
+	border-bottom: var(--hairline) solid var(--color-hairline);
+}
+
+.kn-open {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	text-align: start;
+	color: var(--color-text);
+	border-radius: var(--radius-small);
+}
+
+.kn-open:focus-visible {
+	outline-offset: 4px;
+}
+
+.kn-note-title {
+	font-weight: var(--weight-medium);
+}
+
+.kn-text {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	max-width: 52rem;
+	overflow-wrap: anywhere;
+}
+
+.kn-row[data-open] .kn-text {
+	display: block;
+	-webkit-line-clamp: unset;
+	white-space: pre-line;
+}
+
+.kn-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+	min-height: var(--control-height-small);
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	color: var(--color-text-secondary);
+}
+
+.kn-source-word {
+	color: var(--color-text);
+}
+
+.kn-ref {
+	min-width: 0;
+	max-width: 28rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--color-text-secondary);
+}
+
+.kn-actions {
+	display: flex;
+	gap: var(--space-1);
+	margin-left: auto;
+	opacity: 0;
+	transition: opacity var(--duration-hover) ease;
+}
+
+.kn-row:focus-within .kn-actions {
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.kn-row:hover .kn-actions {
+		opacity: 1;
+	}
+}
+
+@media (hover: none), (pointer: coarse) {
+	.kn-actions {
+		opacity: 1;
+	}
+}
+
+.kn-skeleton {
+	gap: var(--space-2);
+}
+
+.kn-more {
+	padding: var(--space-5) 0 var(--space-9);
+}
+
+/* "Brand pack · To approve": a real state, marked with the warning dot. */
+.btn-note {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	font-weight: var(--weight-regular);
+	color: var(--color-text-secondary);
+}
+
+.btn-note::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--color-warning);
+}
+
+@media (max-width: 48rem) {
+	.kn-search {
+		width: 100%;
+	}
+	.knowledge-page .page-header {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.knowledge-page .page-actions {
+		flex: 1 0 100%;
+	}
+	.knowledge-page .page-actions .btn {
+		flex: 1;
+		height: 2.75rem;
+	}
+	.kn-sources {
+		margin-top: calc(var(--space-2) * -1);
+	}
+}
+
+/* ---------- brand pack */
+
+.bp-page {
+	max-width: 52rem;
+	padding-bottom: var(--space-9);
+}
+
+.bp-offer {
+	margin-bottom: var(--space-6);
+}
+
+.notice-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin-top: var(--space-2);
+}
+
+.bp-claims {
+	display: grid;
+	gap: var(--space-4);
+	max-width: 47rem;
+}
+
+.bp-claim {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.bp-sources {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--space-3);
+	padding-right: 2.25rem;
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	color: var(--color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.bp-sources a {
+	color: var(--color-text-secondary);
+}
+
+/* While a new filter or search loads, the old rows stay but recede. */
+[data-stale] .kn-list {
+	opacity: 0.5;
+	transition: opacity var(--duration-hover) ease;
+}

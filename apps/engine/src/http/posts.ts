@@ -94,8 +94,9 @@ export function registerPostRoutes(app: Hono<{ Variables: Vars }>, deps: PostRou
 		const posts = await scope.posts.list({ states: q.data.state, limit: q.data.limit });
 		const out: PostListResponse["posts"] = [];
 		for (const p of posts) {
-			const failingGates = p.state === "held" ? failingOf(await latestChecks(scope, p.id)).map((f) => f.gate) : [];
-			out.push({ ...toPost(p), failingGates });
+			const failing = p.state === "held" ? failingOf(await latestChecks(scope, p.id)) : [];
+			const template = draftOf(p)?.template ?? briefOf(p)?.template ?? null;
+			out.push({ ...toPost(p), failingGates: failing.map((f) => f.gate), template, failing });
 		}
 		return c.json({ posts: out } satisfies PostListResponse);
 	});

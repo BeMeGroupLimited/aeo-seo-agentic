@@ -40,6 +40,8 @@ const JOB_LABELS: Record<string, string> = {
 	"brand-pack": "Brand pack",
 	release: "Release",
 	unpublish: "Unpublish",
+	"knowledge-embed": "Embed knowledge",
+	digest: "Daily summary",
 };
 export const jobLabel = (name: string) => JOB_LABELS[name] ?? name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " ");
 
