@@ -21,8 +21,23 @@ export const GateThresholdsSchema = z.object({
 	minClaims: z.int().min(0).max(50).default(1),
 	/** rules: also ask a model to look for forbidden claims/topics the plain match misses. */
 	rulesModelCheck: z.boolean().default(true),
-	/** original: similarity to any existing post must stay below this. */
+	/**
+	 * original: an existing post at or above this similarity (embedding cosine
+	 * of the post text) may be a duplicate. Posts in one niche sit high (bge
+	 * neighbours reach 0.95 on BeMe), so above this a model decides whether the
+	 * draft answers the same question (`originalIntentCheck`). Calibration:
+	 * docs/originality.md.
+	 */
 	originalMaxSimilarity: z.number().min(0).max(1).default(0.88),
+	/** original: at or above this similarity the draft is a near copy and fails without a model call. */
+	originalNearCopy: z.number().min(0).max(1).default(0.97),
+	/**
+	 * original: ask a model whether a draft between `originalMaxSimilarity` and
+	 * `originalNearCopy` answers the same question or search intent as the
+	 * existing post; only a duplicate fails. Off: every post at or above
+	 * `originalMaxSimilarity` fails.
+	 */
+	originalIntentCheck: z.boolean().default(true),
 	answerMinWords: z.int().min(1).max(500).default(40),
 	answerMaxWords: z.int().min(1).max(500).default(60),
 	/** structure: links to the client domain (posts or site pages). */

@@ -263,6 +263,18 @@ describe("the writer cites only the evidence it was given", () => {
 		expect(t.store.get(w.site, post.storeId!)!.draft.faq[0]!.answer).toBe("Pick it up the next day; the weekly trend shows the bigger picture.");
 	});
 
+	it("an answer that opens with a hedge gets the fix round; the committed answer publishes", async () => {
+		const w = await world();
+		const hedged = draft(w, { answer: `It depends on how busy your days are. ${ANSWER_45}`.split(" ").slice(0, 58).join(" ") });
+		script(w, { reviews: [9], writer: [hedged as never, draft(w) as never] });
+		await write(w.site);
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		const content = (await t.db.forSite(w.site.id).posts.get(post.id)).content as { writerFix?: { issues: { code: string }[] } };
+		expect(content.writerFix?.issues.map((i) => i.code)).toContain("answer_hedged");
+		expect(t.store.get(w.site, post.storeId!)!.draft.answer).toBe(ANSWER_45);
+	});
+
 	it("a citation still unknown after the fix round fails the facts gate as an unknown chunk", async () => {
 		const w = await world();
 		script(w, { reviews: [9], writer: draft(w, { claims: [{ text: "Invented.", chunkIds: ["K42"] }] }) });

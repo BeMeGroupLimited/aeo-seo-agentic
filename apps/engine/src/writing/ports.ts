@@ -45,6 +45,13 @@ export interface Backlog {
 	markUsed(scope: SiteScope, keywordId: string): Promise<void>;
 }
 
+/**
+ * How alike two posts are (originality gate, linking). The production port is
+ * embedding cosine of the whole post text; the originality gate uses it only
+ * to find possible duplicates and asks a model about intent in the grey band,
+ * because same-niche neighbours score as high as reworded duplicates
+ * (docs/originality.md).
+ */
 export interface Similarity {
 	/** Similarity (0..1) of `text` to each candidate, highest first. */
 	rank(scope: SiteScope, text: string, candidates: readonly { id: string; text: string }[]): Promise<{ id: string; similarity: number }[]>;
@@ -161,9 +168,12 @@ export const knowledgeEvidence: Evidence = {
 };
 
 /**
- * Originality by embedding cosine similarity (knowledge module). The hash
- * embedder used under tests is not semantic, so with it this falls back to
- * word-shingle Jaccard, which the gate thresholds were calibrated on.
+ * Post similarity by embedding cosine of the whole post text (knowledge
+ * module; bge-small reads the first 512 tokens: title, description, answer and
+ * the opening sections). On BeMe's real posts this separated duplicates from
+ * neighbours better than intent-only text, question or answer cosine, their
+ * max, or shingle Jaccard (docs/originality.md). The hash embedder used under
+ * tests is not semantic, so with it this falls back to word-shingle Jaccard.
  */
 export const embeddingSimilarity: Similarity = {
 	async rank(scope, text, candidates) {

@@ -192,7 +192,7 @@ A standalone, internal, multi-tenant engine (an internal SaaS) run by KDI:
 - **Gates and proposed thresholds** (tunable per site):
   - **Facts:** every claim maps to supporting chunks, confirmed by a model entailment check.
   - **Rules:** zero forbidden-claim or forbidden-topic hits.
-  - **Original:** embedding cosine similarity to existing posts below 0.88.
+  - **Original:** no duplicate of an existing post (same question or search intent). Embedding cosine at or above 0.97 is a near copy and fails; from 0.88 to 0.97 a model decides whether the draft answers the same question. Topical neighbours pass. Calibration: `docs/originality.md`.
   - **Structure:** valid schema.org, answer length within range, at least 3 internal links, outbound links only to allowed domains.
   - **Review:** rubric score of at least 8/10 from a separate model call. The writer writes to the same rubric (`checks/rubric.ts`). When review is the only failing gate and the score is at least `reviseMinScore` (default 6), the draft is revised once from the reviewer's notes and all five gates run again; a post is never revised twice.
 
