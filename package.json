@@ -18,6 +18,8 @@
     "typecheck": "tsc --noEmit",
     "build": "pnpm -r build",
     "test": "pnpm --filter engine test",
+    "admin:dev": "pnpm --filter admin dev",
+    "admin:build": "pnpm --filter admin build",
     "dev:up": "sh infra/dev/scripts/up.sh",
     "dev:down": "sh infra/dev/scripts/down.sh",
     "demo:up": "sh infra/demo/scripts/up.sh",

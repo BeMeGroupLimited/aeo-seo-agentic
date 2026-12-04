@@ -1,0 +1,353 @@
+/**
+ * Overview of one site. Its job: show the one next thing to do, then whether
+ * money and runs are healthy. Header: name, domain, Live/Paused, Run job.
+ */
+import { Menu } from "@base-ui/react/menu";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
+import type { Run, SetupBlocker, Site, SiteListResponse } from "@aeo/contracts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { Icon } from "../components/Icon.tsx";
+import { notify } from "../components/Toaster.tsx";
+import { api, ApiRequestError } from "../lib/api.ts";
+import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatus } from "../lib/format.ts";
+import { keys, useCurrentSite, useKeywordCounts } from "../lib/queries.ts";
+import { useDocumentTitle } from "../lib/title.ts";
+
+/** Jobs an operator may start by hand with no input, in menu order. */
+const RUNNABLE: { job: string; detail: string }[] = [
+	{ job: "research", detail: "Find new keyword candidates" },
+	{ job: "write", detail: "Write the next post from the backlog" },
+	{ job: "crawl", detail: "Read the live site again" },
+	{ job: "code-read", detail: "Read the code repository again" },
+	{ job: "linking", detail: "Link older posts to new ones" },
+];
+
+export function Overview() {
+	const { site, isPending, error } = useCurrentSite();
+	useDocumentTitle("Overview", site?.profile.name);
+	if (isPending) return <div className="page" aria-busy="true" />;
+	if (!site)
+		return (
+			<div className="page">
+				<div className="empty">
+					<p className="empty-line">{error ? "Couldn't load this site. Check that the engine is running, then reload." : "This site doesn't exist."}</p>
+				</div>
+			</div>
+		);
+	return <OverviewScreen key={site.id} site={site} />;
+}
+
+function OverviewScreen({ site }: { site: Site }) {
+	const [blockers, setBlockers] = useState<SetupBlocker[] | null>(null);
+	return (
+		<div className="page overview">
+			<header className="page-header">
+				<div>
+					<h1 className="page-title">{site.profile.name}</h1>
+					<p className="page-subtitle">
+						<a href={`https://${site.profile.domain}${site.profile.path}`} target="_blank" rel="noreferrer noopener">
+							{site.profile.domain}
+							{site.profile.path}
+						</a>
+					</p>
+				</div>
+				<div className="page-actions">
+					<PublishingControl site={site} onBlocked={setBlockers} />
+					<RunJobMenu site={site} />
+				</div>
+			</header>
+
+			{blockers ? <Blockers site={site} blockers={blockers} onDismiss={() => setBlockers(null)} /> : null}
+
+			<NextAction site={site} />
+
+			<div className="overview-grid">
+				<SpendBlock site={site} />
+				<RecentRuns site={site} />
+			</div>
+		</div>
+	);
+}
+
+function PublishingControl({ site, onBlocked }: { site: Site; onBlocked: (b: SetupBlocker[] | null) => void }) {
+	const qc = useQueryClient();
+	const paused = site.profile.paused;
+	const setPausedInCache = (value: boolean) =>
+		qc.setQueryData<SiteListResponse>(keys.sites, (d) =>
+			d ? { sites: d.sites.map((s) => (s.id === site.id ? { ...s, profile: { ...s.profile, paused: value } } : s)) } : d,
+		);
+
+	const change = async (next: "live" | "paused") => {
+		if ((next === "paused") === paused) return;
+		onBlocked(null);
+		if (next === "paused") {
+			setPausedInCache(true);
+			try {
+				await api.pause(site.id);
+				notify("Paused. Nothing publishes until you go live again.");
+			} catch {
+				setPausedInCache(false);
+				notify("Couldn't pause. Try again.");
+			}
+			return;
+		}
+		try {
+			const res = await api.resume(site.id);
+			setPausedInCache(res.site.profile.paused);
+			notify("Live. Posts publish within the daily cap.");
+		} catch (err) {
+			if (err instanceof ApiRequestError && err.code === "setup_incomplete") {
+				const details = err.details as { blockers?: SetupBlocker[] } | undefined;
+				onBlocked(details?.blockers ?? []);
+			} else notify("Couldn't go live. Try again.");
+		}
+	};
+
+	return (
+		<ToggleGroup
+			className="segmented"
+			aria-label="Publishing"
+			value={[paused ? "paused" : "live"]}
+			onValueChange={(v) => {
+				const next = v[0] as "live" | "paused" | undefined;
+				if (next) void change(next);
+			}}
+		>
+			<Toggle value="live" className="segment">
+				<span className="segment-dot" data-tone="live" aria-hidden="true" />
+				Live
+			</Toggle>
+			<Toggle value="paused" className="segment">
+				Paused
+			</Toggle>
+		</ToggleGroup>
+	);
+}
+
+const BLOCKER_TEXT: Record<SetupBlocker, string> = {
+	repo_not_connected: "Connect the site's code repository.",
+	code_read_pending: "Run Code read once, successfully, so posts only describe features that exist.",
+};
+
+function Blockers({ site, blockers, onDismiss }: { site: Site; blockers: SetupBlocker[]; onDismiss: () => void }) {
+	const qc = useQueryClient();
+	const canRunCodeRead = site.profile.repo.connected && blockers.includes("code_read_pending");
+	return (
+		<div className="notice overview-notice" role="alert">
+			<div className="notice-head">
+				<p className="notice-title">{site.profile.name} can't go live yet</p>
+				<button className="icon-btn" type="button" onClick={onDismiss} aria-label="Dismiss">
+					<Icon name="cross" />
+				</button>
+			</div>
+			<ul>
+				{(blockers.length ? blockers : (["code_read_pending"] as SetupBlocker[])).map((b) => (
+					<li key={b}>{BLOCKER_TEXT[b] ?? b}</li>
+				))}
+			</ul>
+			{canRunCodeRead ? (
+				<div>
+					<button
+						className="btn btn-secondary"
+						type="button"
+						onClick={async () => {
+							try {
+								await api.runJob(site.id, "code-read");
+								notify("Code read started.");
+								void qc.invalidateQueries({ queryKey: keys.runs(site.id) });
+							} catch {
+								notify("Couldn't start Code read. Try again.");
+							}
+						}}
+					>
+						Run code read
+					</button>
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function RunJobMenu({ site }: { site: Site }) {
+	const qc = useQueryClient();
+	const jobs = useQuery({ queryKey: keys.jobs(site.id), queryFn: () => api.jobs(site.id), staleTime: 5 * 60_000 });
+	const available = new Set(jobs.data?.jobs.map((j) => j.name));
+	const items = RUNNABLE.filter((r) => available.has(r.job) && (r.job !== "code-read" || site.profile.repo.provider !== "none"));
+	const run = async (job: string) => {
+		try {
+			await api.runJob(site.id, job);
+			notify(`${jobLabel(job)} started.`);
+			void qc.invalidateQueries({ queryKey: keys.runs(site.id) });
+		} catch (err) {
+			notify(
+				err instanceof ApiRequestError && err.code === "budget_exceeded"
+					? "This month's budget is used up, so that job can't run."
+					: `Couldn't start ${jobLabel(job).toLowerCase()}. Try again.`,
+			);
+		}
+	};
+	return (
+		<Menu.Root>
+			<Menu.Trigger className="btn btn-secondary" disabled={jobs.isPending || items.length === 0}>
+				Run job
+				<Icon name="chevron-down" />
+			</Menu.Trigger>
+			<Menu.Portal>
+				<Menu.Positioner className="positioner" sideOffset={6} align="end">
+					<Menu.Popup className="popup">
+						{items.map((r) => (
+							<Menu.Item key={r.job} className="popup-item" onClick={() => void run(r.job)}>
+								<span className="popup-item-text">
+									{jobLabel(r.job)}
+									<span className="popup-item-detail">{r.detail}</span>
+								</span>
+							</Menu.Item>
+						))}
+					</Menu.Popup>
+				</Menu.Positioner>
+			</Menu.Portal>
+		</Menu.Root>
+	);
+}
+
+function NextAction({ site }: { site: Site }) {
+	const counts = useKeywordCounts(site.id);
+	const qc = useQueryClient();
+	if (!counts) return <div className="next" aria-busy="true"><span className="skeleton next-skeleton" /></div>;
+	const n = counts.new;
+	return (
+		<section className="next" aria-label="Next step">
+			<div className="next-figure">
+				<span className="figure tabular">{n}</span>
+				<span className="next-label">{plural(n, "keyword to review", "keywords to review")}</span>
+			</div>
+			{n > 0 ? (
+				<Link className="btn btn-primary" to={`/sites/${site.slug}/keywords`}>
+					Review keywords
+				</Link>
+			) : (
+				<button
+					className="btn btn-secondary"
+					type="button"
+					onClick={async () => {
+						try {
+							await api.runJob(site.id, "research");
+							notify("Research started. New keywords land in Keywords when it finishes.");
+							void qc.invalidateQueries({ queryKey: keys.runs(site.id) });
+						} catch {
+							notify("Couldn't start research. Try again.");
+						}
+					}}
+				>
+					Run research
+				</button>
+			)}
+		</section>
+	);
+}
+
+function SpendBlock({ site }: { site: Site }) {
+	const q = useQuery({ queryKey: keys.spend(site.id), queryFn: () => api.spend(site.id), staleTime: 30_000 });
+	return (
+		<section className="block" aria-labelledby="spend-title">
+			<h2 id="spend-title" className="block-title">
+				{q.data ? `Spend in ${monthName(q.data.month)}` : "Spend this month"}
+			</h2>
+			{q.isPending ? (
+				<div className="spend" aria-busy="true">
+					<span className="skeleton" style={{ width: "6rem", height: "2rem" }} />
+				</div>
+			) : q.error ? (
+				<BlockError what="spend" onRetry={() => q.refetch()} />
+			) : (
+				<div className="spend">
+					<span className="figure tabular">{money(q.data.monthToDateUsd)}</span>
+					<div
+						className="meter"
+						data-tone={q.data.budgetReached ? "danger" : undefined}
+						role="meter"
+						aria-valuemin={0}
+						aria-valuemax={q.data.monthlyBudgetUsd}
+						aria-valuenow={q.data.monthToDateUsd}
+						aria-label="Spend against monthly budget"
+					>
+						<div className="meter-fill" style={{ transform: `scaleX(${Math.min(1, q.data.monthlyBudgetUsd ? q.data.monthToDateUsd / q.data.monthlyBudgetUsd : 0)})` }} />
+					</div>
+					<p className="spend-of">
+						of {moneyWhole(q.data.monthlyBudgetUsd)}
+						{q.data.budgetReached ? <span className="status" data-tone="danger">Budget reached. Model calls stop until next month.</span> : null}
+					</p>
+				</div>
+			)}
+		</section>
+	);
+}
+
+function RecentRuns({ site }: { site: Site }) {
+	const q = useQuery({ queryKey: keys.runs(site.id), queryFn: () => api.runs(site.id, 6), staleTime: 10_000, refetchInterval: 30_000 });
+	return (
+		<section className="block" aria-labelledby="runs-title">
+			<h2 id="runs-title" className="block-title">
+				Recent runs
+			</h2>
+			{q.isPending ? (
+				<ul className="runs" aria-busy="true">
+					{[0, 1, 2].map((i) => (
+						<li key={i} className="run" aria-hidden="true">
+							<span className="skeleton" style={{ width: "6rem" }} />
+						</li>
+					))}
+				</ul>
+			) : q.error ? (
+				<BlockError what="runs" onRetry={() => q.refetch()} />
+			) : q.data.runs.length === 0 ? (
+				<p className="block-empty">No runs yet. Scheduled jobs start once the site is live.</p>
+			) : (
+				<ul className="runs">
+					{q.data.runs.map((r) => (
+						<RunRow key={r.id} run={r} />
+					))}
+				</ul>
+			)}
+		</section>
+	);
+}
+
+function RunRow({ run }: { run: Run }) {
+	const s = runStatus(run);
+	const at = run.finishedAt ?? run.startedAt ?? run.createdAt;
+	return (
+		<li className="run">
+			<div className="run-main">
+				<span className="run-job">{jobLabel(run.job)}</span>
+				{run.status === "failed" && run.error ? (
+					<span className="run-error" title={run.error}>
+						{sentence(run.error)}
+					</span>
+				) : null}
+			</div>
+			<span className="status" data-tone={s.tone}>
+				{s.word}
+			</span>
+			<time className="run-time tabular" dateTime={at} title={fullDate(at)}>
+				{ago(at)}
+			</time>
+		</li>
+	);
+}
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function BlockError({ what, onRetry }: { what: string; onRetry: () => void }) {
+	return (
+		<div className="block-error">
+			<p>Couldn't load {what}.</p>
+			<button className="btn btn-quiet" type="button" onClick={onRetry}>
+				Try again
+			</button>
+		</div>
+	);
+}

@@ -40,6 +40,7 @@ import { registerInternalRoutes } from "./internal.ts";
 import { registerPostRoutes } from "./posts.ts";
 import { registerStoreStatusRoute } from "./store-status.ts";
 import { registerKnowledgeRoutes } from "../knowledge/http.ts";
+import { mountAdminStatic } from "./admin-static.ts";
 
 export interface AppDeps {
 	db: Database;
@@ -303,6 +304,7 @@ export function createApp(deps: AppDeps) {
 	registerStoreStatusRoute(app, { sites, secrets, clock });
 	registerInternalRoutes(app, { db, internalKey: deps.internalKey });
 	registerKnowledgeRoutes(app, { db, clock, sites, secrets, queue, log });
+	mountAdminStatic(app);
 
 	return app;
 }

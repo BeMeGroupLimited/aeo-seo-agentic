@@ -38,3 +38,20 @@ Notes:
 - No runtime TypeScript loader: Node 22 runs the `.ts` sources directly (type stripping), so `tsx` is not a runtime dependency.
 - The embedder installs with `ignore-scripts=true`: `onnxruntime-node`'s postinstall only fetches optional CUDA binaries, and the CPU binaries are in the package. `sharp` uses prebuilt `@img/sharp-*` packages. The engine image deletes the macOS and Windows onnxruntime binaries (about 220 MB). Model weights (about 34 MB) are not in the image: they download from Hugging Face on first use into `EMBEDDINGS_CACHE_DIR` (default `~/.cache/aeo-engine/models`; `/models`, a named volume, in the dev compose stack).
 - `playwright-core` must match the renderer sidecar's server version exactly (`mcr.microsoft.com/playwright:v1.65.2-noble` running `playwright@1.65.2 run-server`). Upgrade both together.
+
+## Admin UI (apps/admin)
+
+Checked on socket.dev 2026-12-04 (firewall API); `pnpm audit signatures` verified all registry signatures.
+
+| Package | Version | Why | socket.dev |
+|---|---|---|---|
+| react, react-dom | 19.3.1 | UI runtime | overall 0.83 and 0.92, no alerts |
+| @tanstack/react-query | 5.108.4 | Server state, optimistic updates | overall 0.91, no alerts |
+| react-router | 8.5.3 | Routes | overall 0.78, no alerts |
+| @base-ui/react | 1.9.0 | Unstyled accessible primitives (menu, dialog, select, switch, toggle group, OTP field, toast). The brief named `@base-ui-components/react`, which is deprecated and renamed to this package | overall 0.71 (supply chain 0.71), no alerts |
+| zod | 4.6.7 | Same version as `@aeo/contracts`; response validation | as above |
+| vite (dev) | 8.4.1 | Dev server and build | overall 0.82, no alerts |
+| @vitejs/plugin-react (dev) | 6.3.1 | JSX transform | overall 0.96, no alerts |
+| @types/react, @types/react-dom (dev) | 19.3.3, 19.3.0 | Types | overall 0.78 and 0.74, no alerts |
+
+Inter Variable 4.1 (`apps/admin/public/fonts/InterVariable.woff2`) is self-hosted from the official rsms/inter release under the SIL Open Font License; the licence sits next to it.
