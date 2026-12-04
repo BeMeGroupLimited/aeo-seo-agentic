@@ -1,0 +1,25 @@
+---
+import type { SourceItem } from "../lib/content-model";
+
+interface Props {
+	items: SourceItem[];
+}
+const { items } = Astro.props;
+const host = (url: string) => new URL(url).host.replace(/^www\./, "");
+---
+
+{
+	items.length > 0 && (
+		<section class="sources" aria-labelledby="sources-heading">
+			<h2 id="sources-heading">Sources</h2>
+			<ol>
+				{items.map((item) => (
+					<li>
+						<a href={item.url}>{item.title}</a>
+						<span class="sources__publisher">{item.publisher ?? host(item.url)}</span>
+					</li>
+				))}
+			</ol>
+		</section>
+	)
+}

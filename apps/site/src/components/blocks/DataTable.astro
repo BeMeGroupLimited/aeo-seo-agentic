@@ -1,0 +1,32 @@
+---
+import type { DataTableBlock } from "../../lib/content-model";
+
+interface Props {
+	node: DataTableBlock;
+}
+const { node } = Astro.props;
+const label = node.caption ?? "Table";
+const captionId = `table-${node._key ?? "caption"}`;
+---
+
+<figure class="data-table">
+	{node.caption && <figcaption class="table-caption" id={captionId}>{node.caption}</figcaption>}
+	<div class="table-scroll" role="region" aria-label={label} tabindex="0">
+	<table aria-labelledby={node.caption ? captionId : undefined}>
+		<thead>
+			<tr>{node.columns.map((column) => <th scope="col">{column}</th>)}</tr>
+		</thead>
+		<tbody>
+			{
+				node.rows.map((row) => (
+					<tr>
+						{node.columns.map((_, index) =>
+							index === 0 && node.rowHeaders ? <th scope="row">{row[0] ?? ""}</th> : <td>{row[index] ?? ""}</td>,
+						)}
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+	</div>
+</figure>

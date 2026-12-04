@@ -1,0 +1,47 @@
+---
+// The post body: Portable Text with the engine's custom blocks. Only the
+// renderers listed here run; anything else was dropped by content-model.ts.
+import { PortableText } from "emdash/ui";
+import Callout from "./blocks/Callout.astro";
+import Comparison from "./blocks/Comparison.astro";
+import CtaInline from "./blocks/CtaInline.astro";
+import DataTable from "./blocks/DataTable.astro";
+import Definition from "./blocks/Definition.astro";
+import Nothing from "./blocks/Nothing.astro";
+import RankedList from "./blocks/RankedList.astro";
+import StatGroup from "./blocks/StatGroup.astro";
+import Steps from "./blocks/Steps.astro";
+
+interface Props {
+	value: Array<Record<string, unknown>>;
+}
+const { value } = Astro.props;
+
+const components = {
+	type: {
+		dataTable: DataTable,
+		callout: Callout,
+		steps: Steps,
+		comparison: Comparison,
+		definition: Definition,
+		rankedList: RankedList,
+		statGroup: StatGroup,
+		cta: CtaInline,
+		// Never rendered on reader pages.
+		htmlBlock: Nothing,
+		iframe: Nothing,
+		embed: Nothing,
+		image: Nothing,
+		gallery: Nothing,
+		video: Nothing,
+		file: Nothing,
+		cover: Nothing,
+		columns: Nothing,
+		button: Nothing,
+		buttons: Nothing,
+		table: Nothing,
+	},
+};
+---
+
+{value.length > 0 && <div class="prose"><PortableText value={value as never} components={components} onMissingComponent={false} /></div>}

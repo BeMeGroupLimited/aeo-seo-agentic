@@ -1,0 +1,28 @@
+---
+import type { StepsBlock } from "../../lib/content-model";
+
+interface Props {
+	node: StepsBlock;
+}
+const { node } = Astro.props;
+const ItemHeading = node.itemHeading === 2 ? "h2" : "h3";
+---
+
+<section class="steps" aria-label={node.title ?? "Steps"}>
+	{node.title && <h2>{node.title}</h2>}
+	<ol class="steps__list">
+		{
+			node.items.map((item, index) => (
+				<li class="step" id={`step-${index + 1}`}>
+					<span class="step__number" aria-hidden="true">
+						{index + 1}
+					</span>
+					<div class="step__body">
+						<ItemHeading class="step__name">{item.name}</ItemHeading>
+						<p>{item.text}</p>
+					</div>
+				</li>
+			))
+		}
+	</ol>
+</section>

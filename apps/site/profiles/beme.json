@@ -1,0 +1,106 @@
+{
+	"siteName": "BeMe",
+	"domain": "bemeapp.ai",
+	"path": "/blog",
+	"language": "en",
+	"legalName": "BeMe Group Limited",
+	"blog": {
+		"title": "Blog",
+		"description": "Creator playbooks, product updates and stories from the BeMe team."
+	},
+	"logo": {
+		"text": "BeMe",
+		"src": "/brand/icon-wordmark-black.svg",
+		"width": 410,
+		"height": 119
+	},
+	"colors": {
+		"background": "#ffffff",
+		"text": "#181528",
+		"accent": "#fd6029",
+		"muted": "#6a6a81",
+		"surface": "#f5f5fa"
+	},
+	"fonts": {
+		"heading": "At Hauss",
+		"body": "Inter",
+		"headingWeight": 500,
+		"faces": [
+			{ "family": "At Hauss", "url": "/fonts/AtHauss/AtHauss-Regular.woff2", "weight": 400 },
+			{ "family": "At Hauss", "url": "/fonts/AtHauss/AtHauss-Medium.woff2", "weight": 500 },
+			{ "family": "Inter", "url": "/fonts/Inter/Inter-Regular.woff2", "weight": 400 },
+			{ "family": "Inter", "url": "/fonts/Inter/Inter-Medium.woff2", "weight": 500 }
+		]
+	},
+	"header": [
+		{ "label": "How it works", "href": "/#how-it-works" },
+		{ "label": "Features", "href": "/#features" },
+		{ "label": "Platforms", "href": "/#platforms" },
+		{ "label": "Pricing", "href": "/#pricing" },
+		{ "label": "Agencies", "href": "/agencies" },
+		{ "label": "Team", "href": "/about" },
+		{ "label": "Log in", "href": "/signin" }
+	],
+	"headerCta": "signup",
+	"footer": [
+		{
+			"heading": "Product",
+			"links": [
+				{ "label": "How it works", "href": "/#how-it-works" },
+				{ "label": "Features", "href": "/#features" },
+				{ "label": "Team", "href": "/about" },
+				{ "label": "Pricing", "href": "/#pricing" }
+			]
+		},
+		{
+			"heading": "Platforms",
+			"links": [
+				{ "label": "Telegram (beta)", "href": "/#platforms" },
+				{ "label": "Instagram DM (coming soon)", "href": "/#platforms" },
+				{ "label": "WhatsApp (coming soon)", "href": "/#platforms" }
+			]
+		},
+		{
+			"heading": "Resources",
+			"links": [
+				{ "label": "Blog", "href": "/blog" },
+				{ "label": "Creator guides", "href": "/faq" },
+				{ "label": "Help centre", "href": "/help" }
+			]
+		},
+		{
+			"heading": "Company",
+			"links": [
+				{ "label": "About", "href": "/about" },
+				{ "label": "Careers", "href": "/careers" },
+				{ "label": "Telegram support", "href": "https://t.me/BeMeSupportBot" },
+				{ "label": "Contact", "href": "mailto:support@bemeapp.ai" }
+			]
+		},
+		{
+			"heading": "Legal",
+			"links": [
+				{ "label": "Privacy policy", "href": "/legal/privacy" },
+				{ "label": "Terms of service", "href": "/legal/terms" },
+				{ "label": "Content policy", "href": "/legal/content-policy" },
+				{ "label": "Cookie policy", "href": "/legal/cookies" }
+			]
+		}
+	],
+	"ctas": [
+		{
+			"id": "signup",
+			"label": "Get started free",
+			"href": "/signup",
+			"title": "Ready to clone yourself?",
+			"text": "Get your BeMe live in under 10 minutes. No charge to start. Cancel anytime."
+		},
+		{
+			"id": "help",
+			"label": "Chat with support on Telegram",
+			"href": "https://t.me/BeMeSupportBot",
+			"title": "Still need help?",
+			"text": "Message the support desk on Telegram and a real person picks it up."
+		}
+	]
+}

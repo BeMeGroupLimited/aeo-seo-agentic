@@ -1,0 +1,53 @@
+# Stand-ins for the client websites (hookup level B). Each listener is one
+# client domain; its only change is one rewrite of the site path to the engine:
+#   client-host/blog/*  ->  engine /s/{site}/blog/*
+# Everything else is the client's own app, stood in by a placeholder. As in
+# the M0 spike, Host and any X-Forwarded-* pass through (worst case), so the
+# test can prove forged headers never change canonical or JSON-LD URLs.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+# bemeapp.ai
+:9001 {
+	@blog path /blog /blog/*
+	handle @blog {
+		rewrite * /s/beme{uri}
+		reverse_proxy engine-edge:8000
+	}
+	# On the real bemeapp.ai these are BeMe's own files (logo, fonts), which the
+	# site profile points to. Locally they come from `pnpm demo:assets`
+	# (git-ignored); without them the logo falls back to its alt text and the
+	# fonts to the system stack.
+	@brand path /brand/* /fonts/*
+	handle @brand {
+		root * /srv/client-assets/beme
+		file_server
+	}
+	handle /robots.txt {
+		root * /srv/client
+		rewrite * /robots-beme.txt
+		file_server
+	}
+	handle {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "bemeapp.ai stand-in: the client's own app is served here. Only /blog is the engine." 200
+	}
+}
+
+# client-b.example
+:9002 {
+	@blog path /blog /blog/*
+	handle @blog {
+		rewrite * /s/b{uri}
+		reverse_proxy engine-edge:8000
+	}
+	handle {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "client-b.example stand-in: the client's own app." 200
+	}
+}

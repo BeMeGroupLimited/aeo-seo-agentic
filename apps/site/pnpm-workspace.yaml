@@ -1,0 +1,4 @@
+# Makes this folder its own pnpm root (its own lockfile), so the image build
+# context is this folder alone. Mirrors the repo's .npmrc policy.
+saveExact: true
+ignoreScripts: true

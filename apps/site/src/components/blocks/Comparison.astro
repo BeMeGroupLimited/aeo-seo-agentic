@@ -1,0 +1,37 @@
+---
+import type { ComparisonBlock } from "../../lib/content-model";
+
+interface Props {
+	node: ComparisonBlock;
+}
+const { node } = Astro.props;
+const label = node.caption ?? `${node.items.join(" vs ")} compared`;
+const captionId = `comparison-${node._key ?? "caption"}`;
+---
+
+<figure class="comparison">
+	<figcaption class="table-caption" id={captionId}>{label}</figcaption>
+	<div class="table-scroll" role="region" aria-label={label} tabindex="0">
+		<table aria-labelledby={captionId}>
+			<thead>
+				<tr>
+					<td></td>
+					{node.items.map((item) => <th scope="col">{item}</th>)}
+				</tr>
+			</thead>
+			<tbody>
+				{
+					node.rows.map((row) => (
+						<tr>
+							<th scope="row">{row.feature}</th>
+							{row.values.map((value) => (
+								<td>{value}</td>
+							))}
+						</tr>
+					))
+				}
+			</tbody>
+		</table>
+	</div>
+	{node.verdict && <p class="comparison__verdict">{node.verdict}</p>}
+</figure>

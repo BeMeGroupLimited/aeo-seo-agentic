@@ -4,6 +4,8 @@
 packages:
   - packages/*
   - apps/*
+  # apps/site is its own pnpm root (the site image's build context).
+  - "!apps/site"
 # Mirrors .npmrc for pnpm versions that read settings from this file.
 saveExact: true
 ignoreScripts: true
