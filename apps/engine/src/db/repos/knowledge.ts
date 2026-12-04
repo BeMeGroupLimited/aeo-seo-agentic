@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { NotFoundError } from "../../errors.ts";
 import type { Executor } from "../client.ts";
-import { checks, citations, kbChunks, keywords, metrics } from "../schema.ts";
+import { checks, citations, kbChunks, metrics } from "../schema.ts";
 import { iso } from "./common.ts";
 
 /**
@@ -31,41 +31,6 @@ export function kbChunksRepo(ex: Executor, siteId: string) {
 				.orderBy(desc(kbChunks.createdAt))
 				.limit(opts.limit ?? 100);
 			return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) }));
-		},
-	};
-}
-
-export type KeywordStatus = "candidate" | "approved" | "rejected" | "used";
-
-export function keywordsRepo(ex: Executor, siteId: string) {
-	const mine = (id: string) => and(eq(keywords.siteId, siteId), eq(keywords.id, id));
-	return {
-		async create(k: { query: string; intent?: string; volume?: number; difficulty?: number; aiGap?: number; template?: string; metrics?: Record<string, unknown> }) {
-			const [row] = await ex
-				.insert(keywords)
-				.values({ siteId, ...k, metrics: k.metrics ?? {} })
-				.returning();
-			return row!;
-		},
-		async get(id: string) {
-			const [row] = await ex.select().from(keywords).where(mine(id));
-			if (!row) throw new NotFoundError("keyword");
-			return row;
-		},
-		async list(opts: { status?: KeywordStatus; limit?: number } = {}) {
-			const conds = [eq(keywords.siteId, siteId)];
-			if (opts.status) conds.push(eq(keywords.status, opts.status));
-			return ex
-				.select()
-				.from(keywords)
-				.where(and(...conds))
-				.orderBy(desc(keywords.createdAt))
-				.limit(opts.limit ?? 100);
-		},
-		async setStatus(id: string, status: KeywordStatus) {
-			const [row] = await ex.update(keywords).set({ status, updatedAt: new Date() }).where(mine(id)).returning();
-			if (!row) throw new NotFoundError("keyword");
-			return row;
 		},
 	};
 }
