@@ -8,6 +8,8 @@
 //   same JSON. It is fetched at most once a minute (SITE_PROFILE_TTL_SECONDS); when it fails or returns an
 //   invalid profile, the last good profile is kept (first the env value), so a
 //   broken admin edit never takes a blog down.
+// - SITE_PROFILE_TOKEN (optional): sent as a bearer token to SITE_PROFILE_URL
+//   (the engine's per-site internal token).
 import { basePath, siteOrigin } from "./site";
 import { parseSiteProfile, type SiteProfile } from "./profile-schema";
 
@@ -41,8 +43,10 @@ function fromEnv(): SiteProfile {
 
 async function refresh(url: string): Promise<void> {
 	try {
+		// SITE_PROFILE_TOKEN: the site's own internal token for the engine endpoint.
+		const token = process.env.SITE_PROFILE_TOKEN;
 		const response = await fetch(url, {
-			headers: { Accept: "application/json" },
+			headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
 			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
 		});
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);

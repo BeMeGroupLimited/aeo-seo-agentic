@@ -29,6 +29,8 @@ export interface TestEngineOptions {
 	keyring?: Keyring;
 	modelConfig?: EngineOptions["modelConfig"];
 	auth?: EngineOptions["auth"];
+	/** ENGINE_INTERNAL_KEY for /internal/* routes (off when unset). */
+	internalKey?: string;
 }
 
 export async function createTestEngine(opts: TestEngineOptions = {}) {
@@ -50,6 +52,7 @@ export async function createTestEngine(opts: TestEngineOptions = {}) {
 		createQueue: ({ run }) => createInlineQueue(run),
 		devLogin: opts.devLogin ?? false,
 		auth: opts.auth,
+		internalKey: opts.internalKey ?? null,
 	});
 
 	/** Create a site with a unique domain; profile fields override the defaults. */
