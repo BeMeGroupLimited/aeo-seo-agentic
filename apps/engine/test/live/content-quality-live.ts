@@ -7,7 +7,8 @@
  *   QUALITY_INPUT=~/dev/tmp/content-quality/input.json   { facts: [{text, sourceRef}], keywords: [{question, template, intent}] }
  *   QUALITY_OUT=~/dev/tmp/content-quality                 drafts and report.json go here
  *   QUALITY_STEP=write | research                         research runs once on the same site afterwards
- *   QUALITY_CAP_USD=4                                     total cap across both steps
+ *   QUALITY_CAP_USD=4                                     cap for what this database records (lower it by spend from earlier runs)
+ *   QUALITY_RESEARCH_USD=1.35                             research allowance (it stores nothing if stopped midway)
  *   ANTHROPIC_API_KEY=… EMBEDDINGS_CACHE_DIR=… node apps/engine/test/live/content-quality-live.ts
  *
  * The facts file stays outside the repository (it is the client's knowledge).
@@ -121,10 +122,10 @@ if (STEP === "write") {
 } else {
 	const site = (await db.sites.findBySlug("beme-quality"))!;
 	const before = await spent(site.id);
-	const allowance = Math.min(1.35, CAP - before - 0.05);
+	const allowance = Math.min(Number(process.env.QUALITY_RESEARCH_USD ?? "1.35"), CAP - before - 0.05);
 	if (allowance <= 0.2) throw new Error(`not enough left under the cap (spent $${before})`);
 	await engine.sites.update(site.id, { monthlyBudgetUsd: round(before + allowance) }, "system");
-	const { run } = await engine.runJob({ name: "research", siteId: site.id, input: { discoverCount: 30, maxGapPool: 25 }, idempotencyKey: "quality-research", trigger: "operator" });
+	const { run } = await engine.runJob({ name: "research", siteId: site.id, input: { discoverCount: 24, maxGapPool: 20, minCandidates: 12 }, idempotencyKey: "quality-research", trigger: "operator" });
 	const { keywords } = await listKeywords(db.forSite(site.id), { status: "new", limit: 100 });
 	const scores = keywords.map((k) => k.score ?? 0).sort((a, b) => a - b);
 	const median = scores.length ? (scores.length % 2 ? scores[(scores.length - 1) / 2]! : (scores[scores.length / 2 - 1]! + scores[scores.length / 2]!) / 2) : null;
