@@ -56,6 +56,9 @@
 	--color-text-tertiary: var(--gray-500);
 	--color-text-on-ink: var(--gray-0);
 	--color-text-on-ink-muted: oklch(0.78 0.01 265);
+	--color-on-ink-fill: oklch(1 0 0 / 0.12); /* kbd on the ink toast */
+	--color-on-ink-hover: oklch(1 0 0 / 0.1); /* quiet buttons on ink */
+	--color-scrim: oklch(0.21 0.012 265 / 0.24);
 
 	--color-ink: var(--gray-900);
 	--color-ink-hover: var(--gray-800);
@@ -137,6 +140,10 @@
 		0 0 0 1px oklch(0.21 0.012 265 / 0.08),
 		0 4px 8px oklch(0.21 0.012 265 / 0.06),
 		0 16px 40px -12px oklch(0.21 0.012 265 / 0.24);
+	--shadow-control: inset 0 0 0 1px var(--color-hairline), 0 1px 1px oklch(0.21 0.012 265 / 0.04);
+	--shadow-thumb: 0 1px 2px oklch(0.21 0.012 265 / 0.2);
+	--shadow-segment: 0 0 0 1px oklch(0.21 0.012 265 / 0.06), 0 1px 2px oklch(0.21 0.012 265 / 0.1);
+	--shadow-swatch: inset 0 0 0 1px oklch(0.21 0.012 265 / 0.08);
 	--shadow-panel: -1px 0 0 var(--color-hairline), -16px 0 48px -24px oklch(0.21 0.012 265 / 0.18);
 
 	/* --- motion: under 300 ms, strong ease-out, nothing on frequent actions */

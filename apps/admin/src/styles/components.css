@@ -33,7 +33,7 @@
 .btn-secondary {
 	background: var(--color-canvas);
 	color: var(--color-text);
-	box-shadow: inset 0 0 0 1px var(--color-hairline), 0 1px 1px oklch(0.21 0.012 265 / 0.04);
+	box-shadow: var(--shadow-control);
 	border: 1px solid transparent; /* keeps an edge in forced-colours mode */
 }
 
@@ -357,7 +357,7 @@
 	height: 1rem;
 	border-radius: 999px;
 	background: var(--color-canvas);
-	box-shadow: 0 1px 2px oklch(0.21 0.012 265 / 0.2);
+	box-shadow: var(--shadow-thumb);
 	transition: translate var(--duration-press) var(--ease-out);
 }
 
@@ -377,6 +377,8 @@
 
 .segmented {
 	display: inline-flex;
+	justify-self: start;
+	width: fit-content;
 	padding: 2px;
 	gap: 2px;
 	border-radius: var(--radius-control);
@@ -401,7 +403,7 @@
 .segment[data-pressed] {
 	background: var(--color-canvas);
 	color: var(--color-text);
-	box-shadow: 0 0 0 1px oklch(0.21 0.012 265 / 0.06), 0 1px 2px oklch(0.21 0.012 265 / 0.1);
+	box-shadow: var(--shadow-segment);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -638,7 +640,7 @@
 	position: fixed;
 	inset: 0;
 	z-index: var(--z-dialog);
-	background: oklch(0.21 0.012 265 / 0.24);
+	background: var(--color-scrim);
 	transition: opacity var(--duration-popover) var(--ease-out);
 }
 
@@ -731,6 +733,8 @@
 
 .toast[data-limited] {
 	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
 }
 
 .toast-title {
@@ -756,14 +760,14 @@
 }
 
 .toast-action .kbd {
-	background: oklch(1 0 0 / 0.12);
+	background: var(--color-on-ink-fill);
 	box-shadow: none;
 	color: var(--color-text-on-ink-muted);
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.toast-action:hover {
-		background: oklch(1 0 0 / 0.1);
+		background: var(--color-on-ink-hover);
 	}
 }
 

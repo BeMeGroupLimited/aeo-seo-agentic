@@ -65,12 +65,15 @@
 }
 
 /* Hairlines start at the question, so the checkbox column reads as margin. */
-.kw-row {
-	border-bottom: 0;
-	background-image: linear-gradient(var(--color-hairline), var(--color-hairline));
-	background-size: calc(100% - var(--kw-gutter)) var(--hairline);
-	background-position: right bottom;
-	background-repeat: no-repeat;
+.kw-row::after {
+	content: "";
+	position: absolute;
+	left: var(--kw-gutter);
+	right: 0;
+	bottom: 0;
+	height: var(--hairline);
+	background: var(--color-hairline);
+	pointer-events: none;
 }
 
 .kw-row {
@@ -334,7 +337,7 @@
 
 @media (hover: hover) and (pointer: fine) {
 	.bulkbar-btn:not(.bulkbar-primary):hover {
-		background: oklch(1 0 0 / 0.1);
+		background: var(--color-on-ink-hover);
 	}
 	.bulkbar-primary:hover {
 		background: var(--color-fill-hover);
@@ -507,6 +510,11 @@
 
 .breakdown-line .tabular {
 	color: var(--color-text);
+}
+
+/* Quieter than the spend meter: the two big scores lead, the parts follow. */
+.breakdown .meter-fill {
+	background: var(--color-text-tertiary);
 }
 
 .plain-list {
@@ -800,7 +808,7 @@
 .sg-chip {
 	height: 3rem;
 	border-radius: var(--radius-control);
-	box-shadow: inset 0 0 0 1px oklch(0.21 0.012 265 / 0.08);
+	box-shadow: var(--shadow-swatch);
 }
 
 .sg-name {
@@ -929,6 +937,10 @@
 
 .sg-empty {
 	padding: 0;
+}
+
+.sg .kw-table {
+	margin-bottom: 0;
 }
 
 @media (max-width: 60rem) {

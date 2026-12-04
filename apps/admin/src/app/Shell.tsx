@@ -108,7 +108,7 @@ function SiteSwitcher({ site, sites, compact }: { site: Site | undefined; sites:
 					<Menu.Popup className="popup">
 						<Menu.RadioGroup value={site?.id ?? ""}>
 							{sites.map((s) => (
-								<Menu.RadioItem key={s.id} value={s.id} className="popup-item" onClick={() => goTo(s)}>
+								<Menu.RadioItem key={s.id} value={s.id} className="popup-item" closeOnClick onClick={() => goTo(s)}>
 									<span className="popup-item-text">
 										{s.profile.name}
 										<span className="popup-item-detail">{s.profile.domain}</span>
