@@ -28,7 +28,7 @@ describe("research job", () => {
 			expect(KeywordSchema.parse(k)).toBeTruthy();
 			expect(k.runId).toBe(run.id);
 			expect(k.sources.length).toBeGreaterThan(0);
-			expect(k.scoreBreakdown?.formula).toBe("ai-gap-v1");
+			expect(k.scoreBreakdown?.formula).toBe("ai-gap-v2");
 			expect(k.scoreBreakdown?.inputs.results.length).toBeGreaterThan(0);
 			expect(k.aiGap).toBe(k.scoreBreakdown?.aiGap);
 		}
@@ -62,6 +62,39 @@ describe("research job", () => {
 		expect(covered.scoreBreakdown?.inputs).toMatchObject({ competitorCited: true, siteHasPage: true, siteHasPageBecause: ["search result"] });
 		expect(covered.scoreBreakdown?.components.competitorsWeAreNotBoost).toBe(0);
 		expect(covered.score!).toBeLessThan(keywords[0]!.score!);
+	});
+
+	it("spreads a batch: asked in many places, specific and unanswered ranks far above generic, answered or covered", async () => {
+		const site = await t.createSite();
+		await t.db.forSite(site.id).kbChunks.create({ source: "human", text: "Creators set default prices for photos, videos and bundles and can offer a bundle discount." });
+		const fillers = questions(15, 30);
+		const gap: FakeQuestion = {
+			question: "How should I price photo bundles for my fans?",
+			intent: "commercial",
+			template: "answer",
+			fit: 0.8,
+			sources: [
+				{ url: "https://www.reddit.com/r/creators/comments/bundles", title: "r", kind: "reddit" },
+				{ url: "https://forum.creators.example/t/bundles", title: "f", kind: "forum" },
+				{ url: "https://qa.example.net/bundle-pricing", title: "q", kind: "paa" },
+			],
+		};
+		const generic: FakeQuestion = { question: "What is a chatbot?", intent: "informational", template: "glossary", fit: 0.8, sources: [{ url: "https://vendor.example.com/faq", title: "v", kind: "competitor" }] };
+		const covered: FakeQuestion = { ...fillers[0]!, question: "How do I set a discount on bundles for subscribers?", fit: 0.8 };
+		scriptResearch(t, site, [gap, generic, covered, ...fillers.slice(1)], (q) =>
+			q === gap.question ? { strong: 0, broad: 1, competitors: 2, asking: 2 } : q === generic.question ? { strong: 3, competitors: 1 } : q === covered.question ? { strong: 1, competitors: 1, own: true } : {},
+		);
+		await runResearch(site.id);
+		const { keywords } = await approval.listKeywords(t.db.forSite(site.id), { status: "new", limit: 100 });
+		const scores = keywords.map((k) => k.score!);
+		const rankOf = (q: string) => keywords.findIndex((k) => k.question === q);
+
+		expect(keywords[0]!.question).toBe(gap.question);
+		expect(rankOf(generic.question)).toBeGreaterThan(keywords.length / 2);
+		expect(rankOf(covered.question)).toBeGreaterThan(keywords.length / 2);
+		expect(Math.max(...scores) - Math.min(...scores)).toBeGreaterThan(0.3);
+		expect(keywords[0]!.scoreBreakdown?.inputs).toMatchObject({ askers: expect.any(Number), strongExactAnswers: 0, intent: "commercial" });
+		expect(keywords[0]!.scoreBreakdown?.components).toMatchObject({ answerOpenness: 1, factCoverage: expect.any(Number), specificity: expect.any(Number) });
 	});
 
 	it("merges duplicates, and drops questions we already have as keywords or posts", async () => {

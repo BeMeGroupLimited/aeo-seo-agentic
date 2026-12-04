@@ -26,7 +26,7 @@ export const GapOutputSchema = z.object({
 			/** The number the question had in the request. */
 			id: z.number(),
 			note: z.string(),
-			results: z.array(z.object({ url: z.string(), strongAnswer: z.boolean(), competitor: z.boolean() })),
+			results: z.array(z.object({ url: z.string(), strongAnswer: z.boolean(), exact: z.boolean(), competitor: z.boolean(), asking: z.boolean() })),
 		}),
 	),
 });

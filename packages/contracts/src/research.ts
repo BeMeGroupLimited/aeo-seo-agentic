@@ -45,6 +45,10 @@ export const GapResultSchema = z.object({
 	competitor: z.boolean(),
 	/** The site's own domain. Set by the engine from the URL, never by the model. */
 	own: z.boolean(),
+	/** The page is about exactly this question, not a broader topic (ai-gap-v2). */
+	exact: z.boolean().optional(),
+	/** The page is people asking this question (a forum, Reddit or Q&A thread) (ai-gap-v2). */
+	asking: z.boolean().optional(),
 });
 export type GapResult = z.infer<typeof GapResultSchema>;
 
@@ -60,7 +64,7 @@ export const ScoreBreakdownSchema = z.object({
 	/** AI-gap score (0-1): how much of this question's answer space is open to us. */
 	aiGap: z.number().min(0).max(1),
 	components: z.object({
-		/** 1 - strong answers / results. High when top results are weak answer pages. */
+		/** 1 - strong answers / results. High when top results are weak answer pages (v1 input; kept for display). */
 		weakAnswers: z.number().min(0).max(1),
 		/** min(1, competitor results / 2). High when competitors are cited. */
 		competitorPresence: z.number().min(0).max(1),
@@ -72,6 +76,14 @@ export const ScoreBreakdownSchema = z.object({
 		fit: z.number().min(0).max(1),
 		/** Story 40: added to the rank when competitors are cited and we are not. */
 		competitorsWeAreNotBoost: z.number().min(0).max(1),
+		/** ai-gap-v2: 1 / (1 + strong exact-answer pages). */
+		answerOpenness: z.number().min(0).max(1).optional(),
+		/** ai-gap-v2: fit and intent together (commercial intent ranks higher). */
+		productFit: z.number().min(0).max(1).optional(),
+		/** ai-gap-v2: how specific the question is (topic words). */
+		specificity: z.number().min(0).max(1).optional(),
+		/** ai-gap-v2: share of the question's topic words in the site's product facts. */
+		factCoverage: z.number().min(0).max(1).optional(),
 	}),
 	weights: z.record(z.string(), z.number()),
 	inputs: z.object({
@@ -81,6 +93,13 @@ export const ScoreBreakdownSchema = z.object({
 		/** What made siteHasPage true: "search result" (our domain ranked) and/or "post" (similar existing post title). */
 		siteHasPageBecause: z.array(z.string()),
 		sourceDomains: z.array(z.string()),
+		/** ai-gap-v2: weighted count of distinct places people ask it, and those domains. */
+		askers: z.number().optional(),
+		askingDomains: z.array(z.string()).optional(),
+		/** ai-gap-v2: strong pages answering exactly this question. */
+		strongExactAnswers: z.int().optional(),
+		intent: z.string().optional(),
+		intentValue: z.number().optional(),
 	}),
 	/** The model's one-sentence reason, shown to the operator. */
 	note: z.string().max(500).nullable().default(null),
