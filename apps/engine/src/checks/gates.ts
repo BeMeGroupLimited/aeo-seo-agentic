@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { PostRecord } from "../db/repos/posts.ts";
 import type { JobContext } from "../jobs/types.ts";
 import { untrusted, UNTRUSTED_DATA_RULE } from "../model/untrusted.ts";
+import { rubricForReviewer } from "./rubric.ts";
 import { briefOf, classifyLink, draftBlocks, draftOf, draftText, urlsInText, wordCount } from "../writing/content.ts";
 import type { ContentPorts } from "../writing/ports.ts";
 
@@ -56,7 +57,7 @@ export async function factsGate(g: GateContext): Promise<GateResult> {
 
 	if (!g.deterministicOnly && thresholds.factsEntailment && supported.length > 0) {
 		const system = [
-			"You check facts. For each numbered claim, decide whether the cited knowledge chunks state or directly imply it. Anything the chunks do not support is not entailed.",
+			"You check facts. For each numbered claim, decide whether the cited knowledge chunks state or directly imply it. A faithful paraphrase or summary of the chunks is entailed; the wording need not match. Anything the chunks do not support (an extra detail, a different number, a stronger promise) is not entailed.",
 			"Reply with JSON only: one result per claim, using the claim number given.",
 			UNTRUSTED_DATA_RULE,
 		].join("\n");
@@ -238,27 +239,38 @@ export const ReviewSchema = z.object({
 	score: z.number().min(0).max(10),
 	criteria: z.array(z.object({ name: z.string(), score: z.number().min(0).max(10), note: z.string() })),
 	summary: z.string(),
+	/** Concrete edits that would bring the post to the publish score (used by the one self-revision). */
+	fixes: z.array(z.string()).optional(),
 });
 
 export async function reviewGate(g: GateContext): Promise<GateOutcome> {
-	const query = briefOf(g.post)?.query ?? g.draft.title;
+	const brief = briefOf(g.post);
+	const query = brief?.query ?? g.draft.title;
+	const min = g.thresholds.reviewMinScore;
+	const p = g.ctx.site.profile;
 	const system = [
 		"You are a strict editor reviewing a post before it is published on a client's blog for search engines and AI answer engines.",
-		"Score it from 0 to 10 against this rubric, then give an overall score:",
-		"1. The first answer replies to the query directly and completely.",
-		"2. Every statement is specific and plausible for the brand; no hype, no filler, no invented numbers.",
-		"3. Structure: clear headings, scannable, the FAQ adds real questions.",
-		"4. Useful to the reader: it would satisfy someone who asked the query.",
-		"5. Tone: clear, plain English, on brand, not salesy.",
-		"An 8 means ready to publish as is. Reply with JSON only.",
+		"Score it from 0 to 10 on each criterion of this rubric (report each under its id), then give an overall score:",
+		rubricForReviewer(),
+		`The answer must be ${g.thresholds.answerMinWords} to ${g.thresholds.answerMaxWords} words. Judge accuracy against the knowledge chunks given: a statement they support is not invented.`,
+		`An ${min} means ready to publish as is. When the overall score is below ${min}, list in "fixes" the specific edits (quote the text to change) that would bring it to ${min}; each fix must be possible with the knowledge given. Reply with JSON only.`,
 		UNTRUSTED_DATA_RULE,
 	].join("\n");
-	const user = `Query: ${JSON.stringify(query)}\n\nPost:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`;
+	const cited = [...new Set([...(brief?.evidenceChunkIds ?? []), ...g.draft.claims.flatMap((c) => c.chunkIds)])];
+	const chunks = (await g.ports.evidence.byIds(g.ctx.db, cited)).filter((c) => c.evidential);
+	const ctas = p.callsToAction.map((c, i) => `${ctaIds(p.callsToAction)[i]}: ${c.label}`).join("; ") || "none";
+	const user = [
+		`Query: ${JSON.stringify(query)}`,
+		`Template: ${g.draft.template}`,
+		`Site: ${p.name} (${p.domain}). Calls to action (id: label): ${ctas}.`,
+		`Knowledge chunks the post may rely on:\n${untrusted("knowledge", chunks.map((c) => `- ${c.text}`).join("\n") || "(none)")}`,
+		`Post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
+	].join("\n\n");
 	const res = await g.ctx.model.call({ agent: "reviewer", system, messages: [{ role: "user", content: user }], schema: ReviewSchema, maxTokens: 4000 });
-	const min = g.thresholds.reviewMinScore;
+	const fixes = res.output.fixes ?? [];
 	const reasons =
 		res.output.score >= min
 			? []
-			: [reason("review_score_low", `review score ${res.output.score}/10 is below ${min}`, { score: res.output.score, min, summary: res.output.summary, criteria: res.output.criteria })];
-	return { ...result("review", reasons), info: { score: res.output.score, summary: res.output.summary } };
+			: [reason("review_score_low", `review score ${res.output.score}/10 is below ${min}`, { score: res.output.score, min, summary: res.output.summary, criteria: res.output.criteria, fixes })];
+	return { ...result("review", reasons), info: { score: res.output.score, summary: res.output.summary, criteria: res.output.criteria, fixes } };
 }

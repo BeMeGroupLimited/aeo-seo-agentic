@@ -11,7 +11,7 @@
  * Helpers: computeDigest, publishBlock, publishedToday.
  */
 import { z } from "zod";
-import { runGates } from "../checks/index.ts";
+import { checkDraft, runGates } from "../checks/index.ts";
 import { ConflictError } from "../errors.ts";
 import { defineJob, type JobDefinition } from "../jobs/types.ts";
 import { draftOf } from "../writing/content.ts";
@@ -39,6 +39,7 @@ export function createPublishingJobs(ports: ContentPorts = defaultContentPorts):
 		async handler(ctx) {
 			let post = await ctx.db.posts.get(ctx.input.postId);
 			let gates: unknown = null;
+			let checked: Record<string, unknown> = {};
 			if (post.state === "drafted") {
 				const draft = draftOf(post);
 				if (!draft) {
@@ -46,19 +47,22 @@ export function createPublishingJobs(ports: ContentPorts = defaultContentPorts):
 					post = await ctx.db.posts.transition(post.id, "held", { actor: ctx.actor, runId: ctx.runId, reason: "draft_invalid", detail: { failingGates: ["structure"] } });
 					return { postId: post.id, state: post.state };
 				}
-				const run = await runGates(ctx, ports, post, draft);
+				// Gates, plus at most one self-revision when only the review gate failed (checks/index.ts).
+				const run = await checkDraft(ctx, ports, post, draft);
+				post = run.post;
 				gates = run.results;
+				checked = { attempts: run.attempts, revision: run.revision && { status: run.revision.status, fromScore: run.revision.fromScore, toScore: run.revision.toScore, costUsd: run.revision.costUsd ?? 0 } };
 				if (!run.pass) {
 					const failing = run.results.filter((r) => !r.pass).map((r) => r.gate);
-					post = await ctx.db.posts.transition(post.id, "held", { actor: ctx.actor, runId: ctx.runId, reason: "gates_failed", detail: { failingGates: failing } });
-					return { postId: post.id, state: post.state, gates };
+					post = await ctx.db.posts.transition(post.id, "held", { actor: ctx.actor, runId: ctx.runId, reason: "gates_failed", detail: { failingGates: failing, revised: run.revision?.status === "revised" } });
+					return { postId: post.id, state: post.state, gates, ...checked };
 				}
 				post = await ctx.db.posts.transition(post.id, "checked", { actor: ctx.actor, runId: ctx.runId });
 			}
 			if (post.state !== "checked") return { postId: post.id, state: post.state, skipped: true };
 			const res = await publishPost(ctx, post);
-			if (!res.published) return { postId: post.id, state: post.state, gates, published: false, blockedBy: res.reason, ...res.detail };
-			return { postId: post.id, state: res.post.state, gates, published: true, storeId: res.post.storeId, url: res.post.url };
+			if (!res.published) return { postId: post.id, state: post.state, gates, ...checked, published: false, blockedBy: res.reason, ...res.detail };
+			return { postId: post.id, state: res.post.state, gates, ...checked, published: true, storeId: res.post.storeId, url: res.post.url };
 		},
 	});
 
