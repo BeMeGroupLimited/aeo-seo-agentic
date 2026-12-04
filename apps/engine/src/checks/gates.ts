@@ -1,7 +1,7 @@
 /**
  * The five gates. Each returns pass/fail with machine-readable reasons
  * (`code`, `message`, `detail`). Model checks are separate calls with their
- * own agent names (fact-checker, rules-checker, reviewer), so a site can route
+ * own agent names (fact-checker, rules-checker, originality-checker, reviewer), so a site can route
  * them to another model with MODEL_AGENTS. The draft under review is passed
  * to those models as untrusted data: it was written from crawled text.
  */
@@ -116,18 +116,79 @@ export async function rulesGate(g: GateContext): Promise<GateResult> {
 
 // --- original
 
-export async function originalGate(g: GateContext): Promise<GateResult> {
+/** At most this many possible duplicates go to the intent check (closest first). */
+const INTENT_CHECK_MAX = 10;
+
+export const IntentCheckSchema = z.object({
+	results: z.array(z.object({ post: z.int().min(0), duplicate: z.boolean(), reason: z.string() })),
+});
+
+const INTENT_CHECK_SYSTEM = [
+	"You check a new blog post against existing posts on the same site before it is published.",
+	"Decide, for each existing post, whether the new post is a DUPLICATE: it answers the same question or serves the same search intent, so a reader searching the new post's question would be fully served by the existing post and the two pages would compete for the same searches.",
+	"Posts on the same topic, product or audience are NOT duplicates when they answer different questions. For example, on a fitness site: 'best running shoes for flat feet' (which product) and 'can I run in walking shoes' (whether it works); 'how much does a gym membership cost' and 'gym or home workouts for weight loss'; 'what is a deload week' (definition) and 'how to plan a deload week' (how-to). Shared facts, shared sections and the same brand do not make a duplicate. The same question reworded does: 'how to plan a deload week' and 'deload week: how should I structure it?'.",
+	"Report every existing post by its number. Reply with JSON only.",
+	UNTRUSTED_DATA_RULE,
+].join("\n");
+
+/** What the intent check sees of a post: its question and the parts that state its intent. */
+function intentSummary(question: string, d: Draft): string {
+	return JSON.stringify({ question, title: d.title, answer: d.answer, headings: d.sections.map((s) => s.heading).filter(Boolean), faq: d.faq.map((f) => f.question) });
+}
+
+/**
+ * Originality: the draft must not duplicate an existing post (same question or
+ * search intent). Embedding similarity of the whole post text finds possible
+ * duplicates: at or above `originalNearCopy` the draft fails as a near copy;
+ * between `originalMaxSimilarity` and that, a model decides whether it answers
+ * the same question (topical neighbours pass, they build topical authority).
+ * Calibrated on BeMe's real posts: docs/originality.md. On release
+ * (deterministicOnly) only near copies fail.
+ */
+export async function originalGate(g: GateContext): Promise<GateOutcome> {
 	const others = (await g.ctx.db.posts.list({ states: ["checked", "published", "refreshed"], limit: 500 })).filter((p) => p.id !== g.post.id);
 	const candidates = others.flatMap((p) => {
 		const d = draftOf(p);
-		return d ? [{ id: p.id, text: draftText(d), slug: p.slug }] : [];
+		return d ? [{ id: p.id, text: draftText(d), slug: p.slug, draft: d, question: briefOf(p)?.query ?? d.title }] : [];
 	});
 	const ranked = await g.ports.similarity.rank(g.ctx.db, draftText(g.draft), candidates);
-	const max = g.thresholds.originalMaxSimilarity;
-	const reasons = ranked
-		.filter((r) => r.similarity >= max)
-		.map((r) => reason("too_similar", `too close to an existing post (${r.similarity.toFixed(2)} ≥ ${max})`, { postId: r.id, slug: candidates.find((c) => c.id === r.id)?.slug ?? null, similarity: Number(r.similarity.toFixed(4)) }));
-	return result("original", reasons);
+	const { originalMaxSimilarity: max, originalNearCopy: nearCopy, originalIntentCheck: intentCheck } = g.thresholds;
+	const byId = new Map(candidates.map((c) => [c.id, c]));
+	const sim = (s: number) => Number(s.toFixed(4));
+	const reasons: GateReason[] = [];
+	const possible = ranked.filter((r) => r.similarity >= max);
+	const near = intentCheck ? possible.filter((r) => r.similarity >= nearCopy) : possible;
+	for (const r of near) {
+		reasons.push(reason("too_similar", `too close to an existing post (${r.similarity.toFixed(2)} ≥ ${intentCheck ? nearCopy : max})`, { postId: r.id, slug: byId.get(r.id)?.slug ?? null, similarity: sim(r.similarity) }));
+	}
+	const grey = intentCheck ? possible.filter((r) => r.similarity < nearCopy) : [];
+	if (grey.length === 0) return result("original", reasons);
+	if (g.deterministicOnly) return { ...result("original", reasons), info: { intentCheck: "skipped_on_release", possibleDuplicates: grey.length } };
+
+	const judged = grey.slice(0, INTENT_CHECK_MAX);
+	const query = briefOf(g.post)?.query ?? g.draft.title;
+	const user = [
+		`New post:\n${untrusted("draft-under-review", intentSummary(query, g.draft))}`,
+		`Existing posts:\n${untrusted("existing-posts", judged.map((r, i) => `[${i}] ${intentSummary(byId.get(r.id)!.question, byId.get(r.id)!.draft)}`).join("\n"))}`,
+		'Reply: {"results": [{"post": <number>, "duplicate": true|false, "reason": "one sentence"}]}',
+	].join("\n\n");
+	const res = await g.ctx.model.call({ agent: "originality-checker", system: INTENT_CHECK_SYSTEM, messages: [{ role: "user", content: user }], schema: IntentCheckSchema, maxTokens: 2000 });
+	const verdicts = judged.map((r, i) => ({ r, v: res.output.results.find((x) => x.post === i) }));
+	for (const { r, v } of verdicts) {
+		// A post the model did not report counts as a duplicate: the gate fails closed.
+		if (v && !v.duplicate) continue;
+		const c = byId.get(r.id)!;
+		reasons.push(
+			reason("duplicate_intent", v ? `answers the same question as an existing post: ${v.reason}` : "the intent check did not rule out an existing post", {
+				postId: r.id,
+				slug: c.slug ?? null,
+				similarity: sim(r.similarity),
+				...(v ? { note: v.reason.slice(0, 300) } : {}),
+			}),
+		);
+	}
+	const notJudged = grey.length - judged.length;
+	return { ...result("original", reasons), info: { intentChecked: verdicts.map(({ r, v }) => ({ postId: r.id, similarity: sim(r.similarity), duplicate: v?.duplicate ?? null })), ...(notJudged ? { notJudged } : {}) } };
 }
 
 // --- structure
