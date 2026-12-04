@@ -51,7 +51,7 @@ export function createPublishingJobs(ports: ContentPorts = defaultContentPorts):
 				const run = await checkDraft(ctx, ports, post, draft);
 				post = run.post;
 				gates = run.results;
-				checked = { attempts: run.attempts, revision: run.revision && { status: run.revision.status, fromScore: run.revision.fromScore, toScore: run.revision.toScore, costUsd: run.revision.costUsd ?? 0 } };
+				checked = { attempts: run.attempts, revision: run.revision && { status: run.revision.status, fromScore: run.revision.fromScore, toScore: run.revision.toScore, kept: run.revision.kept ?? null, costUsd: run.revision.costUsd ?? 0 } };
 				if (!run.pass) {
 					const failing = run.results.filter((r) => !r.pass).map((r) => r.gate);
 					post = await ctx.db.posts.transition(post.id, "held", { actor: ctx.actor, runId: ctx.runId, reason: "gates_failed", detail: { failingGates: failing, revised: run.revision?.status === "revised" } });
