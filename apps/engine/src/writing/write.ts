@@ -233,7 +233,8 @@ async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, po
 		"Knowledge chunks (the only evidence you may cite):",
 		evidenceBlock(chunks),
 	].join("\n\n");
-	const res = await ctx.model.call({ agent: "writer", system, messages: [{ role: "user", content: user }], schema: DraftSchema, maxTokens: 16000 });
+	// The draft schema (every block type) is too large for constrained decoding, so it goes in the prompt and is validated with one retry.
+	const res = await ctx.model.call({ agent: "writer", system, messages: [{ role: "user", content: user }], schema: DraftSchema, constrained: false, maxTokens: 16000 });
 	const cleaned = sanitizeLinks(DraftSchema.parse(res.output), p);
 	const draft = { ...cleaned.draft, template: brief.template, slug: await uniqueSlug(ctx, cleaned.draft.slug, postId) };
 	return { draft, stripped: cleaned.stripped };

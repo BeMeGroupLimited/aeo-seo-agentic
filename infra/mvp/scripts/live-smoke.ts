@@ -104,7 +104,10 @@ log(`facts: ${added} added (${FACTS.length} total)`);
 
 // 3. A small research pass, then approve the best candidate.
 await guard("research");
-let keyword = ((await api(`${S}/keywords?status=new&limit=50`)).body.keywords as any[])[0];
+// A keyword already approved (an earlier run) is written first; otherwise research and approve one.
+let keyword = ((await api(`${S}/backlog`)).body.keywords as any[])[0];
+const fromBacklog = Boolean(keyword);
+if (!keyword) keyword = ((await api(`${S}/keywords?status=new&limit=50`)).body.keywords as any[])[0];
 if (!keyword) {
 	const r = await api(`${S}/jobs/research/run`, { method: "POST", body: { input: { maxCandidates: 6, minCandidates: 3, discoverCount: 10, maxGapPool: 6, gapBatchSize: 3 } } });
 	if (r.status !== 202) throw new Error(`research failed to start: ${r.status} ${JSON.stringify(r.body)}`);
@@ -114,9 +117,11 @@ if (!keyword) {
 	keyword = ((await api(`${S}/keywords?status=new&limit=50`)).body.keywords as any[])[0];
 }
 if (!keyword) throw new Error("no keyword candidates");
-const approved = await api(`${S}/keywords/${keyword.id}/approve`, { method: "POST", body: {} });
-if (approved.status !== 200) throw new Error(`approve failed: ${approved.status}`);
-log(`approved: "${keyword.question}" (template ${keyword.template}, score ${keyword.score})`);
+if (!fromBacklog) {
+	const approved = await api(`${S}/keywords/${keyword.id}/approve`, { method: "POST", body: {} });
+	if (approved.status !== 200) throw new Error(`approve failed: ${approved.status}`);
+}
+log(`${fromBacklog ? "from the backlog" : "approved"}: "${keyword.question}" (template ${keyword.template}, score ${keyword.score})`);
 report.keyword = { question: keyword.question, template: keyword.template, intent: keyword.intent, score: keyword.score };
 
 // 4. Resume and write.
