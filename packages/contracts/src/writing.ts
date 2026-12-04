@@ -90,6 +90,10 @@ export const PostListQuerySchema = z.object({
 export const PostSummarySchema = PostSchema.extend({
 	/** Gates that failed on the latest check of each gate (empty unless held). */
 	failingGates: z.array(GateNameSchema),
+	/** The draft's template (or the brief's, before a draft exists). */
+	template: z.enum(DRAFT_TEMPLATES).nullable().default(null),
+	/** Failing gates with their reasons, so the held queue can say why without opening each post (empty unless held). */
+	failing: z.array(GateResultSchema).default([]),
 });
 export type PostSummary = z.infer<typeof PostSummarySchema>;
 

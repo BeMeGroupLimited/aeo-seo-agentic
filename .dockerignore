@@ -7,3 +7,4 @@ docs
 **/.env
 **/.env.*
 apps/*/test
+apps/admin/dist

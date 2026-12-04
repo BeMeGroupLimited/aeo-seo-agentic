@@ -42,7 +42,8 @@ fi
 [ -n "${ANTHROPIC_API_KEY:-}" ] || echo "note: ANTHROPIC_API_KEY is not set; jobs that call Claude will fail"
 
 build_if_stale "$ENGINE_IMAGE" apps/engine/Dockerfile . \
-	apps/engine/src apps/engine/drizzle apps/engine/package.json apps/engine/Dockerfile packages/contracts pnpm-lock.yaml package.json
+	apps/engine/src apps/engine/drizzle apps/engine/package.json apps/engine/Dockerfile packages/contracts pnpm-lock.yaml package.json \
+	apps/admin/src apps/admin/public apps/admin/index.html apps/admin/package.json apps/admin/vite.config.ts apps/admin/tsconfig.json
 build_if_stale "$SITE_IMAGE" apps/site/Dockerfile apps/site \
 	apps/site/src apps/site/seed apps/site/scripts apps/site/package.json apps/site/pnpm-lock.yaml apps/site/astro.config.mjs apps/site/Dockerfile
 

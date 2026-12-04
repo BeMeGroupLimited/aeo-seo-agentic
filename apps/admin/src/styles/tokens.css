@@ -165,8 +165,8 @@
 	--z-sticky: 10;
 	--z-panel: 20;
 	--z-bulkbar: 30;
-	--z-popover: 100;
 	--z-dialog: 200;
+	--z-popover: 250; /* above dialogs: menus open from the phone menu sheet and from dialogs */
 	--z-toast: 300;
 }
 

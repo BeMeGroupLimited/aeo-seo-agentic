@@ -688,7 +688,7 @@
 
 .run {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto 5.5rem;
+	grid-template-columns: minmax(0, 1fr) auto 7rem;
 	align-items: center;
 	gap: var(--space-4);
 	min-height: var(--row-height);
@@ -976,4 +976,73 @@
 	.kw-shortcuts-btn {
 		display: none;
 	}
+}
+
+/* ---------- overview, phase 2: blog status, onboarding, today */
+
+.overview-sub {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-1) var(--space-4);
+}
+
+.blog-notice {
+	display: grid;
+	gap: var(--space-2);
+	margin-bottom: var(--space-5);
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-surface);
+	background: var(--color-fill-muted);
+	color: var(--color-text-secondary);
+}
+
+.blog-notice p {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.blog-detail {
+	font-size: var(--text-secondary);
+	color: var(--color-text-tertiary);
+}
+
+.onboarding {
+	margin-bottom: var(--space-5);
+}
+
+.overview-left {
+	display: grid;
+	gap: var(--space-7);
+	align-content: start;
+}
+
+.today-lines {
+	display: grid;
+	max-width: 18rem;
+}
+
+.today-lines > div {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-4);
+	min-height: 2rem;
+}
+
+.today-lines dt {
+	color: var(--color-text-secondary);
+}
+
+.today-lines dd {
+	color: var(--color-text);
+}
+
+.runs-more {
+	display: inline-block;
+	margin-top: var(--space-3);
+	font-size: var(--text-secondary);
+	color: var(--color-text-secondary);
 }

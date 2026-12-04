@@ -1,9 +1,16 @@
 /**
  * Dev seed for the admin UI: loads keyword candidates from a live research
- * run's output file into an existing site, through the engine's repositories,
- * plus a few runs so Overview has history. Dev databases only.
+ * run's output file into a site, through the engine's repositories, plus a
+ * few runs so Overview has history. Dev databases only.
  *
- *   DATABASE_URL=postgres://… node apps/admin/scripts/seed-dev.ts --site bemeapp-ai --file ~/dev/tmp/research-live/run1.out
+ *   DATABASE_URL=postgres://… node apps/admin/scripts/seed-dev.ts --site bemeapp-ai --file ~/dev/tmp/research-live/run1.out \
+ *     [--create] [--brand-pack <brand pack response json>] [--posts <live smoke json>,<live smoke json>]
+ *
+ * --create makes BeMe's site from apps/site/profiles/beme.json when the slug
+ * is missing. --brand-pack loads a drafted brand pack and knowledge chunks
+ * built from its sourced claims. --posts loads the drafts, gate results and
+ * spend of live smoke runs as held posts, plus posts in every other state.
+ * Client data is read from those files by path and never stored in the repo.
  *
  * The file is the research smoke output: a JSON run summary, the top
  * candidates as a JSON array (full score breakdown), then "remaining
@@ -17,8 +24,13 @@ import { parseArgs } from "node:util";
 import { createPool } from "../../engine/src/db/pool.ts";
 import { createDatabase } from "../../engine/src/db/scoped.ts";
 import { AI_GAP_WEIGHTS, COMPETITOR_BOOST, FORMULA_VERSION, RANK_WEIGHTS } from "../../engine/src/research/score.ts";
+import { SiteProfileSchema } from "@aeo/contracts";
+import { bemeProfile } from "../../../infra/mvp/scripts/mvp.ts";
+import { seedPosts, seedKnowledge } from "./seed-dev-content.ts";
 
-const { values } = parseArgs({ options: { site: { type: "string" }, file: { type: "string" } } });
+const { values } = parseArgs({
+	options: { site: { type: "string" }, file: { type: "string" }, create: { type: "boolean" }, "brand-pack": { type: "string" }, posts: { type: "string" } },
+});
 if (!values.site || !values.file || !process.env.DATABASE_URL) {
 	console.error("usage: DATABASE_URL=… node apps/admin/scripts/seed-dev.ts --site <slug> --file <research output>");
 	process.exit(2);
@@ -40,7 +52,8 @@ interface TopCandidate {
 }
 
 // --- parse the output file
-const text = readFileSync(values.file.replace(/^~/, process.env.HOME ?? "~"), "utf8");
+const home = (f: string) => f.replace(/^~/, process.env.HOME ?? "~");
+const text = readFileSync(home(values.file), "utf8");
 const summaryEnd = text.indexOf("\n}\n") + 2;
 const summary = JSON.parse(text.slice(0, summaryEnd)) as { costUsd: number; tokens: { in: number; out: number }; webSearches: number; seconds: number; output: unknown };
 const arrayStart = text.indexOf("[", summaryEnd);
@@ -84,13 +97,14 @@ function hostOf(url: string) {
 const pool = createPool(process.env.DATABASE_URL, 2);
 const db = createDatabase(pool);
 try {
-	const site = await db.sites.findBySlug(values.site);
-	if (!site) throw new Error(`no site with slug ${values.site}; create it through the API first`);
+	let site = await db.sites.findBySlug(values.site);
+	if (!site && values.create) site = await db.sites.create({ slug: values.site, profile: SiteProfileSchema.parse(bemeProfile()) });
+	if (!site) throw new Error(`no site with slug ${values.site}; create it through the API first, or pass --create`);
 	const scope = db.forSite(site.id);
 	const now = Date.now();
 	const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000);
 
-	async function seedRun(job: string, key: string, hoursAgo: number, minutes: number, result: { status: "succeeded" | "failed"; output?: unknown; error?: string; errorCode?: string }, usage?: { in: number; out: number; web: number; usd: number }) {
+	async function seedRun(job: string, key: string, hoursAgo: number, minutes: number, result: { status: "succeeded" | "failed" | "refused"; output?: unknown; error?: string; errorCode?: string }, usage?: { in: number; out: number; web: number; usd: number }) {
 		const { run, created } = await scope.runs.insertOrGet({ job, idempotencyKey: key, trigger: "schedule", input: {}, createdAt: at(hoursAgo) });
 		if (!created) return run;
 		await scope.runs.claim(run.id, at(hoursAgo), at(hoursAgo + 1));
@@ -161,8 +175,19 @@ try {
 		else await scope.keywords.reject(k.id, at(30));
 	}
 
+	const knowledge = values["brand-pack"] ? await seedKnowledge(scope, JSON.parse(readFileSync(home(values["brand-pack"]), "utf8")), at, seedRun) : null;
+	const posts = values.posts ? await seedPosts(scope, site, values.posts.split(",").map((f) => JSON.parse(readFileSync(home(f), "utf8"))), at, seedRun) : null;
+	// Repositories stamp rows with the current time; spread them over the last days like a real week (dev-only, still site-scoped).
+	if (posts) {
+		await pool.query(
+			`update posts p set created_at = now() - make_interval(hours => (8 + o.n * 7)::int), updated_at = coalesce(p.published_at, now() - make_interval(hours => (2 + o.n * 5)::int))
+			 from (select id, row_number() over (order by created_at) as n from posts where site_id = $1) o where p.id = o.id and p.site_id = $1`,
+			[site.id],
+		);
+	}
+
 	const counts = await scope.keywords.counts();
-	console.log(JSON.stringify({ site: site.slug, insertedTop: inserted.length, insertedRemaining: added, counts }));
+	console.log(JSON.stringify({ site: site.slug, insertedTop: inserted.length, insertedRemaining: added, counts, knowledge, posts }));
 } finally {
 	await pool.end();
 }

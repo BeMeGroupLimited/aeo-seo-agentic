@@ -11,13 +11,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Icon } from "../components/Icon.tsx";
 import { api } from "../lib/api.ts";
-import { useCurrentSite, useKeywordCounts, useSession } from "../lib/queries.ts";
+import { useCurrentSite, useKeywordCounts, usePosts, useSession } from "../lib/queries.ts";
 
 export function Shell() {
 	const { site, sites } = useCurrentSite();
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const location = useLocation();
 	useEffect(() => setSheetOpen(false), [location.pathname]);
+	useEffect(() => {
+		if (site) localStorage.setItem("kdi.lastSite", site.slug);
+	}, [site]);
 
 	return (
 		<div className="shell">
@@ -53,6 +56,8 @@ export function Shell() {
 
 function SidebarContents({ site, sites }: { site: Site | undefined; sites: Site[] }) {
 	const counts = useKeywordCounts(site?.id);
+	const posts = usePosts(site?.id);
+	const held = posts.data?.posts.filter((p) => p.state === "held").length;
 	return (
 		<div className="sidebar-inner">
 			<SiteSwitcher site={site} sites={sites} />
@@ -61,11 +66,23 @@ function SidebarContents({ site, sites }: { site: Site | undefined; sites: Site[
 					<NavItem to={`/sites/${site.slug}`} end>
 						Overview
 					</NavItem>
-					<NavItem to={`/sites/${site.slug}/keywords`} count={counts?.new}>
+					<NavItem to={`/sites/${site.slug}/keywords`} count={counts?.new} countLabel="to review">
 						Keywords
 					</NavItem>
+					<NavItem to={`/sites/${site.slug}/posts`} count={held} countLabel="held">
+						Posts
+					</NavItem>
+					<NavItem to={`/sites/${site.slug}/knowledge`}>Knowledge</NavItem>
+					<NavItem to={`/sites/${site.slug}/activity`}>Activity</NavItem>
+					<NavItem to={`/sites/${site.slug}/settings`}>Settings</NavItem>
 				</nav>
-			) : null}
+			) : (
+				<nav className="nav" aria-label="All sites">
+					<NavItem to="/sites" end>
+						Sites
+					</NavItem>
+				</nav>
+			)}
 			<div className="sidebar-foot">
 				<AccountMenu />
 			</div>
@@ -73,12 +90,12 @@ function SidebarContents({ site, sites }: { site: Site | undefined; sites: Site[
 	);
 }
 
-function NavItem({ to, end, count, children }: { to: string; end?: boolean; count?: number; children: ReactNode }) {
+function NavItem({ to, end, count, countLabel, children }: { to: string; end?: boolean; count?: number; countLabel?: string; children: ReactNode }) {
 	return (
 		<NavLink to={to} end={end} className="nav-item">
 			<span>{children}</span>
 			{count ? (
-				<span className="nav-count tabular" aria-label={`${count} to review`}>
+				<span className="nav-count tabular" aria-label={`${count} ${countLabel ?? ""}`.trim()}>
 					{count}
 				</span>
 			) : null}
@@ -91,14 +108,15 @@ function SiteSwitcher({ site, sites, compact }: { site: Site | undefined; sites:
 	const location = useLocation();
 	const goTo = (s: Site) => {
 		// Keep the same screen when switching sites.
-		const rest = site ? location.pathname.replace(`/sites/${site.slug}`, "") : "";
+		// A post belongs to one site, so a post page falls back to that site's Posts.
+		const rest = site ? location.pathname.replace(`/sites/${site.slug}`, "").replace(/^\/posts\/.+$/, "/posts") : "";
 		navigate(`/sites/${s.slug}${rest}`);
 	};
 	return (
 		<Menu.Root>
-			<Menu.Trigger className={compact ? "switcher switcher-compact" : "switcher"} aria-label={site ? `Site: ${site.profile.name}. Switch site` : "Choose a site"}>
+			<Menu.Trigger className={compact ? "switcher switcher-compact" : "switcher"} aria-label={site ? `Site: ${site.profile.name}. Switch site` : "All sites. Choose a site"}>
 				<span className="switcher-text">
-					<span className="switcher-name">{site?.profile.name ?? "Choose a site"}</span>
+					<span className="switcher-name">{site?.profile.name ?? "All sites"}</span>
 					{site && !compact ? <span className="switcher-domain">{site.profile.domain}</span> : null}
 				</span>
 				<Icon name="selector" />
@@ -119,6 +137,10 @@ function SiteSwitcher({ site, sites, compact }: { site: Site | undefined; sites:
 								</Menu.RadioItem>
 							))}
 						</Menu.RadioGroup>
+						<div className="popup-separator" role="separator" />
+						<Menu.Item className="popup-item" closeOnClick onClick={() => navigate("/sites")}>
+							All sites
+						</Menu.Item>
 					</Menu.Popup>
 				</Menu.Positioner>
 			</Menu.Portal>

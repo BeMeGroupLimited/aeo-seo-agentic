@@ -13,6 +13,17 @@ export const keys = {
 	spend: (siteId: string) => ["sites", siteId, "spend"] as const,
 	runs: (siteId: string) => ["sites", siteId, "runs"] as const,
 	jobs: (siteId: string) => ["sites", siteId, "jobs"] as const,
+	posts: (siteId: string) => ["sites", siteId, "posts"] as const,
+	post: (siteId: string, postId: string) => ["sites", siteId, "posts", postId] as const,
+	digest: (siteId: string) => ["sites", siteId, "digest"] as const,
+	store: (siteId: string) => ["sites", siteId, "store"] as const,
+	knowledge: (siteId: string) => ["sites", siteId, "knowledge"] as const,
+	knowledgeStatus: (siteId: string) => ["sites", siteId, "knowledge", "status"] as const,
+	chunks: (siteId: string, source: string, q: string) => ["sites", siteId, "knowledge", "chunks", source, q] as const,
+	brandPack: (siteId: string) => ["sites", siteId, "knowledge", "brand-pack"] as const,
+	activityRuns: (siteId: string, job: string) => ["sites", siteId, "activity", "runs", job] as const,
+	audit: (siteId: string) => ["sites", siteId, "activity", "audit"] as const,
+	secrets: (siteId: string) => ["sites", siteId, "secrets"] as const,
 };
 
 export const useSession = () => useQuery({ queryKey: keys.session, queryFn: api.me, retry: false, staleTime: 60_000 });
@@ -75,3 +86,19 @@ export function useInvalidateSite() {
 	const qc = useQueryClient();
 	return (siteId: string) => qc.invalidateQueries({ queryKey: ["sites", siteId] });
 }
+
+export const usePosts = (siteId: string | undefined) =>
+	useQuery({ queryKey: keys.posts(siteId ?? "none"), queryFn: () => api.posts(siteId!), enabled: Boolean(siteId), staleTime: 15_000 });
+
+export const usePost = (siteId: string, postId: string) => useQuery({ queryKey: keys.post(siteId, postId), queryFn: () => api.post(siteId, postId), staleTime: 15_000 });
+
+export const useKnowledgeStatus = (siteId: string) =>
+	useQuery({ queryKey: keys.knowledgeStatus(siteId), queryFn: () => api.knowledgeStatus(siteId), staleTime: 15_000 });
+
+export const useBrandPack = (siteId: string) => useQuery({ queryKey: keys.brandPack(siteId), queryFn: () => api.brandPack(siteId), staleTime: 30_000 });
+
+export const useStoreStatus = (siteId: string) => useQuery({ queryKey: keys.store(siteId), queryFn: () => api.storeStatus(siteId), staleTime: 60_000 });
+
+export const useSecrets = (siteId: string) => useQuery({ queryKey: keys.secrets(siteId), queryFn: () => api.secrets(siteId), staleTime: 30_000 });
+
+export const useJobs = (siteId: string) => useQuery({ queryKey: keys.jobs(siteId), queryFn: () => api.jobs(siteId), staleTime: 5 * 60_000 });

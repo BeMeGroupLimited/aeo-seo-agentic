@@ -288,6 +288,14 @@ describe("held queue", () => {
 		expect(body.posts).toEqual([expect.objectContaining({ id: post.id, state: "held", failingGates: ["structure"] })]);
 	});
 
+	it("says why each post is held, with its template, without opening the post", async () => {
+		const { w, post } = await heldPost();
+		const body = (await (await api(`/api/sites/${w.site.id}/posts`)).json()) as PostListResponse;
+		const row = body.posts.find((p) => p.id === post.id)!;
+		expect(row.template).toBe(draft(w).template);
+		expect(row.failing).toEqual([expect.objectContaining({ gate: "structure", pass: false, reasons: [expect.objectContaining({ code: "answer_length" })] })]);
+	});
+
 	it("edit and release publishes the fixed draft, with an audit row for the release run", async () => {
 		const { w, post } = await heldPost();
 		const bad = await api(`/api/sites/${w.site.id}/posts/${post.id}/draft`, { method: "PUT", body: { draft: { title: "missing fields" } } });

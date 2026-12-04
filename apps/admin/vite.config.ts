@@ -14,5 +14,22 @@ export default defineConfig({
 		proxy: { "/api": { target: api, changeOrigin: false } },
 	},
 	preview: { host: "127.0.0.1", port: Number(process.env.ADMIN_PORT ?? 18180), strictPort: true },
-	build: { target: "es2023", sourcemap: true },
+	build: {
+		target: "es2023",
+		sourcemap: true,
+		rolldownOptions: {
+			output: {
+				// Screens are split by route (React.lazy in main.tsx). The shared libraries go in
+				// a few stable chunks so a release that changes one screen doesn't bust them.
+				codeSplitting: {
+					groups: [
+						{ name: "react", test: /node_modules[\\/]\.pnpm[\\/](react|react-dom|scheduler)@/ },
+						{ name: "router", test: /node_modules[\\/]\.pnpm[\\/]react-router@/ },
+						{ name: "base-ui", test: /node_modules[\\/]\.pnpm[\\/](@base-ui|@floating-ui)/ },
+						{ name: "data", test: /node_modules[\\/]\.pnpm[\\/](zod|@tanstack)/ },
+					],
+				},
+			},
+		},
+	},
 });
