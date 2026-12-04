@@ -15,6 +15,7 @@ import type { Database } from "../db/scoped.ts";
 import { NotFoundError } from "../errors.ts";
 import type { JobQueue } from "../jobs/queue.ts";
 import type { JobDefinition } from "../jobs/types.ts";
+import { assertSetupComplete, enqueueOnboarding } from "../knowledge/setup.ts";
 
 export const jobs: JobDefinition[] = [];
 
@@ -35,6 +36,7 @@ export function createSitesService(deps: { db: Database; queue: JobQueue }) {
 			const site = await db.sites.create({ slug: req.slug ?? slugFromDomain(profile.domain), profile });
 			await db.forSite(site.id).audit.write({ action: "site.created", actor, subjectType: "site", subjectId: site.id, detail: { domain: profile.domain } });
 			await queue.syncSchedules(site);
+			if (req.onboard) await enqueueOnboarding(queue, site, `onboard-${site.id}`);
 			return site;
 		},
 		async update(siteId: string, patch: SiteProfilePatch, actor: string): Promise<Site> {
@@ -48,6 +50,8 @@ export function createSitesService(deps: { db: Database; queue: JobQueue }) {
 		},
 		async setPaused(siteId: string, paused: boolean, actor: string): Promise<Site> {
 			const current = await get(siteId);
+			// Story 6: a site with a repository stays paused until its code has been read once.
+			if (!paused) await assertSetupComplete(db, current);
 			const scope = db.forSite(siteId);
 			const site = await scope.site.updateProfile({ ...current.profile, paused });
 			await scope.audit.write({ action: paused ? "site.paused" : "site.resumed", actor, subjectType: "site", subjectId: siteId });

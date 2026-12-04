@@ -2,7 +2,7 @@
 
 Exact pins only; `.npmrc` keeps `save-exact=true` and `ignore-scripts=true`. pnpm's release-age gate stayed on: `@anthropic-ai/sdk` is pinned to 1.16.0 because 1.17.0 was under a day old.
 
-`pnpm audit signatures` (2026-12-04): 221 packages, all with verified registry signatures.
+`pnpm audit signatures` (2026-12-04): 221 packages, all with verified registry signatures. After the knowledge module's additions: 295 packages, all verified.
 
 ## socket.dev
 
@@ -23,9 +23,18 @@ socket.dev's website blocks automated fetches (HTTP 403), so scores come from So
 | vitest (dev) | 5.1.2 | Tests (same version as the root project) | overall 0.79, no high/critical alerts |
 | typescript (dev) | 7.0.2 | Typecheck (same version as the root project) | overall 0.88, no high/critical alerts |
 | @types/node, @types/pg (dev) | 22.20.7, 8.23.1 | Types | type-only, not scored |
+| @huggingface/transformers | 4.3.2 | Local embeddings (bge-small-en-v1.5) for knowledge retrieval | overall 0.95, no alerts |
+| ↳ onnxruntime-node | 1.30.0 | ONNX runtime for the embedder (prebuilt binaries ship in the package) | overall 0.88, no alerts |
+| ↳ onnxruntime-web | 1.31.0-dev.20260914-8d85527a0 | Pulled in by transformers (browser runtime, unused in Node) | overall 0.94, no alerts |
+| ↳ sharp | 0.35.6 | Pulled in by transformers (image pipelines, unused) | overall 0.93, no alerts |
+| ↳ @huggingface/tokenizers, @huggingface/jinja | 0.2.0, 0.5.13 | Tokenizer and chat templates | overall 0.87 and 0.94, no alerts |
+| playwright-core | 1.65.2 | Client for the renderer sidecar (JS-rendered pages); no browser in the engine image | overall 0.79, no alerts |
+| node-html-parser | 9.0.10 | Parse crawled HTML into readable text (never executed) | overall 0.93, no alerts |
 
 Notes:
 
 - `drizzle-kit` pulls `esbuild`, `tsx` and the deprecated `@esbuild-kit/*` loaders. It is a dev-only tool for `db:generate` and is not in the engine image (`pnpm install --prod`).
 - `bullmq` 6 lists `ioredis`, `redis` and `pg` as optional peers; only `ioredis` is installed.
 - No runtime TypeScript loader: Node 22 runs the `.ts` sources directly (type stripping), so `tsx` is not a runtime dependency.
+- The embedder installs with `ignore-scripts=true`: `onnxruntime-node`'s postinstall only fetches optional CUDA binaries, and the CPU binaries are in the package. `sharp` uses prebuilt `@img/sharp-*` packages. The engine image deletes the macOS and Windows onnxruntime binaries (about 220 MB). Model weights (about 34 MB) are not in the image: they download from Hugging Face on first use into `EMBEDDINGS_CACHE_DIR` (default `~/.cache/aeo-engine/models`; `/models`, a named volume, in the dev compose stack).
+- `playwright-core` must match the renderer sidecar's server version exactly (`mcr.microsoft.com/playwright:v1.65.2-noble` running `playwright@1.65.2 run-server`). Upgrade both together.

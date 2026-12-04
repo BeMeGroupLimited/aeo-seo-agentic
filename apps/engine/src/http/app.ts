@@ -37,6 +37,7 @@ import type { Secrets } from "../secrets/index.ts";
 import type { SitesService } from "../sites/index.ts";
 import { mountKeywordRoutes } from "./keywords.ts";
 import { registerPostRoutes } from "./posts.ts";
+import { registerKnowledgeRoutes } from "../knowledge/http.ts";
 
 export interface AppDeps {
 	db: Database;
@@ -295,6 +296,7 @@ export function createApp(deps: AppDeps) {
 
 	mountKeywordRoutes(app, { db, sites, clock });
 	registerPostRoutes(app, { db, clock, sites, queue });
+	registerKnowledgeRoutes(app, { db, clock, sites, secrets, queue, log });
 
 	return app;
 }
