@@ -19,6 +19,7 @@ import {
 	timestamp,
 	uniqueIndex,
 	uuid,
+	vector,
 } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -84,10 +85,41 @@ export const kbChunks = pgTable(
 		sourceRef: text("source_ref"),
 		/** Agent learnings are never evidence for claims. */
 		evidential: boolean("evidential").notNull().default(true),
+		/** Source details (page title and heading, fact kind and files, note title). */
+		meta: jsonb("meta").notNull().default({}),
+		/** When the source was read (crawl fetch, code read). */
+		fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+		/** Embedding from the knowledge Embedder (dimensions fixed by the model; see src/knowledge/embedder.ts). */
+		embedding: vector("embedding", { dimensions: 384 }),
+		/** Embedder id that produced `embedding`; chunks from another model are re-embedded. */
+		embeddingModel: text("embedding_model"),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},
-	(t) => [index("kb_chunks_site_idx").on(t.siteId, t.source)],
+	(t) => [
+		index("kb_chunks_site_idx").on(t.siteId, t.source),
+		index("kb_chunks_site_ref_idx").on(t.siteId, t.source, t.sourceRef),
+		index("kb_chunks_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
+	],
+);
+
+/** One brand pack per site: drafted by the `brand-pack` job, edited and approved by an operator. */
+export const brandPacks = pgTable(
+	"brand_packs",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		siteId: siteId(),
+		/** draft | approved */
+		status: text("status").notNull().default("draft"),
+		/** contracts BrandPackContentSchema */
+		content: jsonb("content").notNull(),
+		runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+		approvedAt: timestamp("approved_at", { withTimezone: true }),
+		approvedBy: text("approved_by"),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	(t) => [uniqueIndex("brand_packs_site_key").on(t.siteId)],
 );
 
 export const keywords = pgTable(

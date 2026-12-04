@@ -1,8 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { NotFoundError } from "../../errors.ts";
 import type { Executor } from "../client.ts";
-import { checks, citations, kbChunks, keywords, metrics } from "../schema.ts";
-import { iso } from "./common.ts";
+import { checks, citations, keywords, metrics } from "../schema.ts";
 
 /**
  * Minimal repositories for the tables later milestones own (knowledge,
@@ -10,30 +9,8 @@ import { iso } from "./common.ts";
  * `site_id` condition.
  */
 
-export type KnowledgeSource = "human" | "code" | "crawl" | "agent";
-
-export function kbChunksRepo(ex: Executor, siteId: string) {
-	return {
-		async create(c: { source: KnowledgeSource; text: string; sourceRef?: string | null; evidential?: boolean }) {
-			const [row] = await ex
-				.insert(kbChunks)
-				.values({ siteId, source: c.source, text: c.text, sourceRef: c.sourceRef ?? null, evidential: c.evidential ?? c.source !== "agent" })
-				.returning();
-			return { ...row!, createdAt: iso(row!.createdAt), updatedAt: iso(row!.updatedAt) };
-		},
-		async list(opts: { source?: KnowledgeSource; limit?: number } = {}) {
-			const conds = [eq(kbChunks.siteId, siteId)];
-			if (opts.source) conds.push(eq(kbChunks.source, opts.source));
-			const rows = await ex
-				.select()
-				.from(kbChunks)
-				.where(and(...conds))
-				.orderBy(desc(kbChunks.createdAt))
-				.limit(opts.limit ?? 100);
-			return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) }));
-		},
-	};
-}
+// Knowledge chunks and the brand pack live in ./knowledge-chunks.ts (knowledge module).
+export { brandPackRepo, kbChunksRepo, type KnowledgeSource } from "./knowledge-chunks.ts";
 
 export type KeywordStatus = "candidate" | "approved" | "rejected" | "used";
 

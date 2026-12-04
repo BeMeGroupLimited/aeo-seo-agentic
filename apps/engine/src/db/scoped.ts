@@ -8,7 +8,7 @@ import type pg from "pg";
 import { sql } from "drizzle-orm";
 import { createDrizzle, type Executor } from "./client.ts";
 import { alertsRepo, auditRepo } from "./repos/audit.ts";
-import { checksRepo, citationsRepo, kbChunksRepo, keywordsRepo, metricsRepo } from "./repos/knowledge.ts";
+import { brandPackRepo, checksRepo, citationsRepo, kbChunksRepo, keywordsRepo, metricsRepo } from "./repos/knowledge.ts";
 import { operatorsRepo, sessionsRepo } from "./repos/operators.ts";
 import { postsRepo } from "./repos/posts.ts";
 import { runsRepo } from "./repos/runs.ts";
@@ -25,6 +25,7 @@ function scope(ex: Executor, siteId: string) {
 		alerts: alertsRepo(ex, siteId),
 		secrets: secretsRepo(ex, siteId),
 		kbChunks: kbChunksRepo(ex, siteId),
+		brandPack: brandPackRepo(ex, siteId),
 		keywords: keywordsRepo(ex, siteId),
 		checks: checksRepo(ex, siteId),
 		metrics: metricsRepo(ex, siteId),
