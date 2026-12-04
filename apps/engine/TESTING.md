@@ -47,3 +47,14 @@ Jobs queued with `ctx.enqueue` are queued only if the current run succeeds, then
 - Use fixtures in `test/fixtures.ts` (test-only jobs, `sampleDraft`).
 - Put prompt-injection text in crawled fixtures and assert the output links and claims did not change.
 - Keep Vitest at two workers (`vitest.config.ts`); on fedora run through `~/dev/heavy`.
+
+## EmDash adapter (opt-in)
+
+`test/emdash-store.test.ts` runs the store contract suite against a real EmDash, plus a wrong-site-token check and a rendered-page check. It is skipped unless `EMDASH_CONTRACT=1`:
+
+```sh
+pnpm spike:up
+EMDASH_CONTRACT=1 pnpm --filter engine test test/emdash-store.test.ts
+```
+
+It mints an Author and an Admin token by SQL (as `tests/e2e/bootstrap.ts` does) and deletes every post on both spike sites before each contract test. For a copy of the stack on other ports, set `EMDASH_CONTRACT_ENV_FILE`, `EMDASH_CONTRACT_PG_PORT`, `EMDASH_CONTRACT_API` and `EMDASH_CONTRACT_CLIENT_A`/`_B` (see the file header).

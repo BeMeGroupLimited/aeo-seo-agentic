@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GateThresholdsSchema } from "./writing.ts";
 
 /**
  * Site profile: the data that makes a site different (spec glossary).
@@ -93,6 +94,8 @@ export const SiteProfileSchema = z.object({
 			connected: z.boolean().default(false),
 		})
 		.prefault({}),
+	/** Gate thresholds (facts, rules, original, structure, review); see GateThresholdsSchema. */
+	gates: GateThresholdsSchema.prefault({}),
 	store: z
 		.object({
 			kind: z.literal("emdash").default("emdash"),
