@@ -19,6 +19,9 @@ if [ ! -f "$env_file" ]; then
 		echo "ENGINE_MASTER_KEYS={\"1\":\"$(head -c 32 /dev/urandom | base64)\"}"
 		echo "ENGINE_INTERNAL_KEY=$(secret)$(secret)"
 		echo "MVP_OPERATOR_EMAIL=operator@kdi.local"
+		echo "# A client's code checkout for code-read (mounted read-only into the worker at /repos/site)."
+		echo "# pnpm mvp:seed-beme connects it as BeMe's repository. Empty: infra/dev/local-repo."
+		echo "LOCAL_REPO_DIR=${LOCAL_REPO_DIR:-}"
 		echo "# The worker reads ANTHROPIC_API_KEY from the environment of the command that starts it."
 	} >"$env_file"
 	umask 022

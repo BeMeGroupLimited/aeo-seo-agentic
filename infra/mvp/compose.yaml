@@ -75,11 +75,11 @@ services:
     depends_on:
       - engine-edge
 
-  # --- Knowledge renderer (Playwright), MARKED SPOT
-  # The knowledge module adds a `renderer` service to infra/dev/compose.yaml.
-  # Once that is merged it is part of this stack automatically (this file
-  # overlays the dev file). Its dev host port (18120) would clash with aeo-dev,
-  # so move it into this stack's range by uncommenting:
-  # renderer:
-  #   ports: !override
-  #     - "127.0.0.1:18306:3000"
+  # Knowledge: the Playwright renderer and the worker's embeddings volume and
+  # read-only local repo mount come from infra/dev/compose.yaml. Only the
+  # renderer's host port moves into this stack's range (dev uses 18120).
+  # The worker mounts LOCAL_REPO_DIR (set it in infra/mvp/.env to a client's
+  # checkout, e.g. BeMe's) read-only at /repos/site for the `local` repo provider.
+  renderer:
+    ports: !override
+      - "127.0.0.1:18306:3000"

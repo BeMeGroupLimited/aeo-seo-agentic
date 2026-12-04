@@ -109,14 +109,16 @@ describe("MVP: BeMe end to end on the fixture model", () => {
 	it("approve → write → five gates → published on bemeapp.ai/blog → unpublish", async () => {
 		const tag = randomUUID().slice(0, 6);
 		const scope = eng.db.forSite(beme.id);
-		// Knowledge the writer may cite (operator facts) and a research candidate to approve.
+		// Knowledge the writer may cite: operator facts through the knowledge API.
 		for (const text of [
 			`BeMe e2e fact ${tag}: a creator can connect Telegram from Settings, then Profile, in about two minutes.`,
 			`BeMe e2e fact ${tag}: replies pause when the credit balance reaches zero and resume after a top-up.`,
 			`BeMe e2e fact ${tag}: every new account gets 600 free credits when it joins.`,
 		]) {
-			await scope.kbChunks.create({ source: "human", text, sourceRef: "https://bemeapp.ai/faq" });
+			const note = await api(`/api/sites/${beme.id}/knowledge/notes`, { method: "POST", body: { text, title: `e2e ${tag}` } });
+			expect(note.status).toBe(201);
 		}
+		// A research candidate to approve (research itself needs Claude and SERP data).
 		const query = `how do beme credits work e2e ${tag}`;
 		const kw = await scope.keywords.create({ question: query, template: "howto", intent: "informational" });
 

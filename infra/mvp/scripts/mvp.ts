@@ -476,17 +476,66 @@ export function bemeProfile(): SiteProfileInput {
 	};
 }
 
-export async function seedBeme() {
-	const e = await engine();
-	let site: Site;
+/**
+ * An admin API session for the local operator, as a person signing in would
+ * get (email + current TOTP code). Codes are single-use per 30 s step, so a
+ * refused code is retried once on the next step.
+ */
+export async function operatorSession(env = readEnv()): Promise<(path: string, init?: { method?: string; body?: unknown }) => Promise<{ status: number; body: any }>> {
+	const e = await engine(env);
+	let cookie = "";
 	try {
-		const profile = SiteProfileSchema.parse(bemeProfile());
-		const existing = (await e.db.sites.list()).find((s) => s.profile.domain === profile.domain);
-		site = existing ?? (await e.sites.create({ profile }, "system:seed"));
-		console.log(`[seed-beme] ${existing ? "found" : "created"} site ${site.slug} (${site.id}), ${site.profile.paused ? "paused" : "live"}`);
+		const email = (env.MVP_OPERATOR_EMAIL || "operator@kdi.local").toLowerCase();
+		const auth = createAuth({ db: e.db, envelope: e.envelope, clock: systemClock });
+		if (!(await e.db.operators.findByEmail(email))) throw new Error(`no operator ${email}: run pnpm mvp:up`);
+		for (let attempt = 0; attempt < 2 && !cookie; attempt++) {
+			if (attempt) await new Promise((r) => setTimeout(r, 31_000));
+			const res = await fetch(`http://${HOST}:${PORTS.api}/api/auth/login`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ email, code: await auth.currentCode(email) }),
+			});
+			if (res.ok) cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+		}
 	} finally {
 		await e.close();
 	}
+	if (!cookie) throw new Error("operator login failed");
+	return async (p, init = {}) => {
+		const res = await fetch(`http://${HOST}:${PORTS.api}${p}`, {
+			method: init.method ?? "GET",
+			headers: { cookie, ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
+			body: init.body === undefined ? undefined : JSON.stringify(init.body),
+		});
+		const text = await res.text();
+		let body: unknown = text;
+		try {
+			body = text ? JSON.parse(text) : null;
+		} catch {}
+		return { status: res.status, body };
+	};
+}
+
+/**
+ * BeMe as an operator would set it up, through the admin API: create the site
+ * (paused), give it its EmDash, connect its code checkout (LOCAL_REPO_DIR,
+ * mounted read-only into the worker) and queue onboarding (crawl → code-read →
+ * brand-pack, which call Claude when the worker has ANTHROPIC_API_KEY).
+ * Idempotent; `--no-onboard` skips the onboarding jobs.
+ */
+export async function seedBeme(opts: { onboard?: boolean } = {}) {
+	const env = readEnv();
+	const api = await operatorSession(env);
+	const profile = SiteProfileSchema.parse(bemeProfile());
+	const list = await api("/api/sites");
+	let site: Site | undefined = (list.body.sites as Site[]).find((s) => s.profile.domain === profile.domain);
+	if (!site) {
+		const created = await api("/api/sites", { method: "POST", body: { profile } });
+		if (created.status !== 201) throw new Error(`creating BeMe failed: ${created.status} ${JSON.stringify(created.body)}`);
+		site = created.body.site as Site;
+	}
+	console.log(`[seed-beme] site ${site.slug} (${site.id}), ${site.profile.paused ? "paused" : "live"}`);
+
 	// BeMe's own public files (logo, fonts) for the stand-in, when `pnpm demo:assets` has fetched them.
 	const assets = path.join(REPO_DIR, "infra/demo/.runtime/client-assets/beme");
 	if (existsSync(assets)) {
@@ -496,6 +545,22 @@ export async function seedBeme() {
 		console.log("[seed-beme] no BeMe logo/fonts locally (run `pnpm demo:assets` once); the blog falls back to the wordmark text and system fonts");
 	}
 	await provision(site.id, { port: PORTS.clientFirst });
+
+	if (env.LOCAL_REPO_DIR) {
+		if (site.profile.repo.provider !== "local" || !site.profile.repo.connected) {
+			const r = await api(`/api/sites/${site.id}/knowledge/repo`, { method: "PUT", body: { provider: "local", path: "/repos/site" } });
+			if (r.status !== 200) throw new Error(`connecting the repository failed: ${r.status} ${JSON.stringify(r.body)}`);
+		}
+		console.log("[seed-beme] repository: the local checkout in LOCAL_REPO_DIR (read-only at /repos/site in the worker)");
+	} else {
+		console.log("[seed-beme] no LOCAL_REPO_DIR in infra/mvp/.env: BeMe has no repository connected (code-read is skipped)");
+	}
+	if (opts.onboard !== false) {
+		const r = await api(`/api/sites/${site.id}/knowledge/onboard`, { method: "POST", body: {} });
+		if (r.status !== 202) throw new Error(`queueing onboarding failed: ${r.status} ${JSON.stringify(r.body)}`);
+		console.log(`[seed-beme] onboarding queued: ${(r.body.queued as string[]).join(" → ")} (watch: Runs in the admin, or GET /api/sites/${site.id}/knowledge/status)`);
+	}
+	console.log("[seed-beme] BeMe stays paused: resume it in the admin to publish.");
 }
 
 // --- operator and status
@@ -611,7 +676,7 @@ if (isMain) {
 			case "deprovision":
 				return deprovision(need(), { purge: args.includes("--purge") });
 			case "seed-beme":
-				return seedBeme();
+				return seedBeme({ onboard: !args.includes("--no-onboard") });
 			case "render": {
 				const e = await engine();
 				try {
