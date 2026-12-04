@@ -22,6 +22,8 @@ export interface GateContext {
 	thresholds: GateThresholds;
 	/** Skip the model calls (release after an operator edit re-runs the deterministic checks only). */
 	deterministicOnly: boolean;
+	/** Set on the re-check after the one self-revision: the review is anchored to the first review. */
+	anchor?: ReviewAnchor;
 }
 
 /** A gate result plus optional non-failing notes (e.g. the review score) for the run output. */
@@ -303,30 +305,92 @@ export const ReviewSchema = z.object({
 	/** Concrete edits that would bring the post to the publish score (used by the one self-revision). */
 	fixes: z.array(z.string()).optional(),
 });
+export type Review = z.infer<typeof ReviewSchema>;
+
+export const FIX_VERDICTS = ["fixed", "partly", "not_fixed"] as const;
+/** What makes a new issue severe enough to lower an anchored score. "minor" never does. */
+export const ISSUE_KINDS = ["factual_risk", "rule_breach", "misleading_claim", "minor"] as const;
+
+/** The re-review after the self-revision: the first review's fixes checked one by one, then the rubric again. */
+export const ReReviewSchema = z.object({
+	fixChecks: z.array(z.object({ fix: z.int().min(0), verdict: z.enum(FIX_VERDICTS), note: z.string() })),
+	criteria: z.array(z.object({ name: z.string(), score: z.number().min(0).max(10), note: z.string() })),
+	newIssues: z.array(z.object({ criterion: z.string(), issue: z.string(), kind: z.enum(ISSUE_KINDS), why: z.string() })),
+	score: z.number().min(0).max(10),
+	summary: z.string(),
+	/** Edits still needed: listed fixes not fully done, and fixes for severe new issues only. */
+	fixes: z.array(z.string()),
+});
+export type ReReview = z.infer<typeof ReReviewSchema>;
+
+/** What the reviser says it did for one listed fix (the re-review verifies it against the post). */
+export interface FixNote {
+	fix: number;
+	status: "done" | "partly" | "not_possible";
+	change: string;
+}
+
+/** The first review the re-review is anchored to, plus the reviser's fix-by-fix notes. */
+export interface ReviewAnchor {
+	first: { score: number; summary: string; criteria: Review["criteria"]; fixes: string[] };
+	fixNotes: FixNote[];
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * The anchored score of a re-review. The first review's fixes are the edits it
+ * said would bring the post to `min`, so progress on them moves the score from
+ * the first score toward `min`: floor = first + (min - first) * progress, with
+ * progress = (fixed + 0.5 * partly) / fixes. The reviewer's own score counts
+ * when it is higher. Only a severe new issue (factual risk, rule breach,
+ * misleading claim, with a reason) removes the floor; a minor new issue never
+ * lowers the score. Pure, so the rule is testable and visible in the run.
+ */
+export function anchoredScore(anchor: ReviewAnchor, review: ReReview, min: number): { score: number; rawScore: number; floor: number | null; progress: number; severe: ReReview["newIssues"] } {
+	const n = anchor.first.fixes.length;
+	const verdict = (i: number) => review.fixChecks.find((c) => c.fix === i)?.verdict ?? "not_fixed";
+	const done = Array.from({ length: n }, (_, i) => (verdict(i) === "fixed" ? 1 : verdict(i) === "partly" ? 0.5 : 0)).reduce((a: number, b: number) => a + b, 0);
+	const progress = n > 0 ? done / n : 0;
+	const severe = review.newIssues.filter((i) => i.kind !== "minor" && i.why.trim().length > 0);
+	const floor = severe.length > 0 ? null : round1(anchor.first.score + Math.max(0, min - anchor.first.score) * progress);
+	return { score: floor === null ? review.score : Math.max(review.score, floor), rawScore: review.score, floor, progress: round1(progress * 100) / 100, severe };
+}
+
+function reviewInputs(g: GateContext) {
+	const brief = briefOf(g.post);
+	const p = g.ctx.site.profile;
+	const ctas = p.callsToAction.map((c, i) => `${ctaIds(p.callsToAction)[i]}: ${c.label}`).join("; ") || "none";
+	// The theme shows the chosen CTA, or the site's first one (apps/site/src/pages/[slug].astro).
+	const shownCta = p.callsToAction[Math.max(0, ctaIds(p.callsToAction).indexOf(g.draft.cta ?? ""))];
+	const cited = [...new Set([...(brief?.evidenceChunkIds ?? []), ...g.draft.claims.flatMap((c) => c.chunkIds)])];
+	return {
+		query: brief?.query ?? g.draft.title,
+		cited,
+		head: (query: string) => [
+			`Query: ${JSON.stringify(query)}`,
+			`Template: ${g.draft.template}`,
+			`Site: ${p.name} (${p.domain}). Calls to action (id: label): ${ctas}.`,
+			`The theme renders the post's "cta" as a call-to-action box after the body${shownCta ? ` (${JSON.stringify([shownCta.title, shownCta.text, shownCta.label].filter(Boolean).join(" / "))})` : ""}; the body text does not need to repeat it, and one inline "cta" block mid-post is also allowed.`,
+		],
+	};
+}
 
 export async function reviewGate(g: GateContext): Promise<GateOutcome> {
-	const brief = briefOf(g.post);
-	const query = brief?.query ?? g.draft.title;
+	if (g.anchor) return reReviewGate(g, g.anchor);
 	const min = g.thresholds.reviewMinScore;
-	const p = g.ctx.site.profile;
+	const { query, cited, head } = reviewInputs(g);
 	const system = [
 		"You are a strict editor reviewing a post before it is published on a client's blog for search engines and AI answer engines.",
 		"Score it from 0 to 10 on each criterion of this rubric (report each under its id), then give an overall score:",
 		rubricForReviewer(),
 		`The answer must be ${g.thresholds.answerMinWords} to ${g.thresholds.answerMaxWords} words. Judge accuracy against the knowledge chunks given: a statement they support is not invented.`,
-		`An ${min} means ready to publish as is. When the overall score is below ${min}, list in "fixes" the specific edits (quote the text to change) that would bring it to ${min}; each fix must be possible with the knowledge given. Reply with JSON only.`,
+		`An ${min} means ready to publish as is. When the overall score is below ${min}, list in "fixes" EVERY specific edit (quote the text to change) needed to bring it to ${min}; each fix must be possible with the knowledge given. After one revision you will check exactly these fixes, and a post with all of them done scores ${min}: list all you need now, and leave out optional polish. Reply with JSON only.`,
 		UNTRUSTED_DATA_RULE,
 	].join("\n");
-	const cited = [...new Set([...(brief?.evidenceChunkIds ?? []), ...g.draft.claims.flatMap((c) => c.chunkIds)])];
 	const chunks = (await g.ports.evidence.byIds(g.ctx.db, cited)).filter((c) => c.evidential);
-	const ctas = p.callsToAction.map((c, i) => `${ctaIds(p.callsToAction)[i]}: ${c.label}`).join("; ") || "none";
-	// The theme shows the chosen CTA, or the site's first one (apps/site/src/pages/[slug].astro).
-	const shownCta = p.callsToAction[Math.max(0, ctaIds(p.callsToAction).indexOf(g.draft.cta ?? ""))];
 	const user = [
-		`Query: ${JSON.stringify(query)}`,
-		`Template: ${g.draft.template}`,
-		`Site: ${p.name} (${p.domain}). Calls to action (id: label): ${ctas}.`,
-		`The theme renders the post's "cta" as a call-to-action box after the body${shownCta ? ` (${JSON.stringify([shownCta.title, shownCta.text, shownCta.label].filter(Boolean).join(" / "))})` : ""}; the body text does not need to repeat it, and one inline "cta" block mid-post is also allowed.`,
+		...head(query),
 		`Knowledge chunks the post may rely on:\n${untrusted("knowledge", chunks.map((c) => `- ${c.text}`).join("\n") || "(none)")}`,
 		`Post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
 	].join("\n\n");
@@ -337,4 +401,63 @@ export async function reviewGate(g: GateContext): Promise<GateOutcome> {
 			? []
 			: [reason("review_score_low", `review score ${res.output.score}/10 is below ${min}`, { score: res.output.score, min, summary: res.output.summary, criteria: res.output.criteria, fixes })];
 	return { ...result("review", reasons), info: { score: res.output.score, summary: res.output.summary, criteria: res.output.criteria, fixes } };
+}
+
+/**
+ * The anchored re-review after the one self-revision. The reviewer sees its
+ * own first review (per-criterion scores, numbered fixes), the reviser's
+ * fix-by-fix notes and the revised post; it judges each fix and scores the
+ * rubric again. New issues count only when severe. The score is then anchored
+ * (anchoredScore), so the bar stays the same but the goalposts do not move.
+ */
+async function reReviewGate(g: GateContext, anchor: ReviewAnchor): Promise<GateOutcome> {
+	const min = g.thresholds.reviewMinScore;
+	const { query, cited, head } = reviewInputs(g);
+	const system = [
+		"You are a strict editor re-checking a post you reviewed before. The writer revised it from your notes; you now check the revision against those notes.",
+		"The rubric (the same one you scored with before):",
+		rubricForReviewer(),
+		`The answer must be ${g.thresholds.answerMinWords} to ${g.thresholds.answerMaxWords} words. Judge accuracy against the knowledge chunks given.`,
+		"Do this in order:",
+		'1. "fixChecks": for each numbered fix from your first review, compare the revised post with what the fix asked: "fixed", "partly" or "not_fixed", with a one-sentence note. The writer\'s notes say what it changed; verify them in the post, do not trust them.',
+		'2. "criteria": score each rubric criterion again (under its id). Start from your first score for that criterion; raise it where its fixes were done; do not lower it for anything you did not flag before.',
+		`3. "newIssues": a problem you did not flag before. Mark it "factual_risk" (a statement the knowledge does not support), "rule_breach" (a forbidden claim or topic, a broken site rule) or "misleading_claim" ONLY when it is that severe, and say in "why" what makes it severe. Anything else is "minor": note it, it does not change the score. Do not go looking for new polish: an ${min} means ready to publish, not perfect.`,
+		`4. "score": the overall score. Your first fixes were the edits that bring the post to ${min}, so when every fix is fixed and there is no severe new issue, the score is at least ${min}.`,
+		`5. "fixes": the edits still needed (quote the text to change): unfinished listed fixes, and fixes for severe new issues only. Empty when the score is ${min} or more.`,
+		"Reply with JSON only.",
+		UNTRUSTED_DATA_RULE,
+	].join("\n");
+	const chunks = (await g.ports.evidence.byIds(g.ctx.db, cited)).filter((c) => c.evidential);
+	const first = [
+		`Overall: ${anchor.first.score}/10. ${anchor.first.summary}`,
+		...anchor.first.criteria.map((c) => `- ${c.name}: ${c.score}/10. ${c.note}`),
+		"Fixes you asked for (numbered):",
+		...anchor.first.fixes.map((f, i) => `[${i}] ${f}`),
+	].join("\n");
+	const notes = anchor.fixNotes.length ? anchor.fixNotes.map((n) => `[${n.fix}] ${n.status}: ${n.change}`).join("\n") : "(the writer gave no notes)";
+	const user = [
+		...head(query),
+		`Your first review:\n${untrusted("first-review", first)}`,
+		`The writer's notes, fix by fix:\n${untrusted("revision-notes", notes)}`,
+		`Knowledge chunks the post may rely on:\n${untrusted("knowledge", chunks.map((c) => `- ${c.text}`).join("\n") || "(none)")}`,
+		`Revised post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
+	].join("\n\n");
+	const res = await g.ctx.model.call({ agent: "reviewer", system, messages: [{ role: "user", content: user }], schema: ReReviewSchema, maxTokens: 6000 });
+	const out = res.output;
+	const a = anchoredScore(anchor, out, min);
+	const info = {
+		score: a.score,
+		rawScore: a.rawScore,
+		anchored: { fromScore: anchor.first.score, floor: a.floor, progress: a.progress, severeNewIssues: a.severe.length },
+		summary: out.summary,
+		criteria: out.criteria,
+		fixes: out.fixes,
+		fixChecks: out.fixChecks,
+		newIssues: out.newIssues,
+	};
+	const reasons =
+		a.score >= min
+			? []
+			: [reason("review_score_low", `review score ${a.score}/10 is below ${min}`, { score: a.score, min, rawScore: a.rawScore, summary: out.summary, criteria: out.criteria, fixes: out.fixes, fixChecks: out.fixChecks, newIssues: out.newIssues })];
+	return { ...result("review", reasons), info };
 }

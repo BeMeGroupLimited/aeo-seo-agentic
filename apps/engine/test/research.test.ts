@@ -180,6 +180,55 @@ describe("research job", () => {
 	});
 });
 
+describe("template fit: a post type only when the knowledge can support it", () => {
+	const ask = (question: string, template: string): FakeQuestion => ({
+		question,
+		intent: "commercial",
+		template,
+		fit: 0.9,
+		sources: [
+			{ url: `https://www.reddit.com/r/habits/comments/${question.length}`, title: "r", kind: "reddit" },
+			{ url: `https://forum.example.org/t/${question.length}`, title: "f", kind: "forum" },
+		],
+	});
+	async function proposed(knowledge: string[], q: FakeQuestion) {
+		const site = await t.createSite();
+		const scope = t.db.forSite(site.id);
+		for (const text of knowledge) await scope.kbChunks.create({ source: "human", text });
+		scriptResearch(t, site, [q, ...questions(6, 40)]);
+		await runResearch(site.id, { minCandidates: 1 });
+		const { keywords } = await approval.listKeywords(scope, { limit: 100 });
+		return byQuestion(keywords, q.question)!;
+	}
+
+	it("assigns answer instead of stats when the knowledge has no figures, and says why", async () => {
+		const kw = await proposed(
+			["Chatting agencies run fan conversations for creators.", "A chatting agency hires chatters who reply to fans in the creator's voice."],
+			ask("How much does a chatting agency take?", "stats"),
+		);
+		expect(kw.template).toBe("answer");
+		expect(kw.scoreBreakdown?.templateFit).toMatchObject({ proposed: "stats", assigned: "answer", figures: [], reason: expect.stringContaining("3 relevant figures") });
+	});
+
+	it("keeps stats when the knowledge has three relevant figures", async () => {
+		const kw = await proposed(
+			["The Acme habit tracker costs $9 per month on Basic and $19 per month on Pro.", "On the annual plan the Acme habit tracker costs 20% less per month than with monthly billing."],
+			ask("How much does the Acme habit tracker cost per month?", "stats"),
+		);
+		expect(kw.template).toBe("stats");
+		expect(kw.scoreBreakdown?.templateFit).toMatchObject({ proposed: "stats", assigned: "stats", figures: expect.arrayContaining(["$9", "$19", "20%"]) });
+	});
+
+	it("assigns answer instead of compare when the knowledge says nothing about one side", async () => {
+		const kw = await proposed(
+			["The Acme habit tracker logs a habit check-in in under ten seconds.", "Acme habit tracker shows weekly trend charts for each habit."],
+			ask("Acme habit tracker vs paper journal: which works better?", "compare"),
+		);
+		expect(kw.template).toBe("answer");
+		expect(kw.scoreBreakdown?.templateFit).toMatchObject({ proposed: "compare", assigned: "answer", sides: [{ side: "Acme habit tracker" }, { side: "paper journal", chunks: 0 }] });
+	});
+});
+
 describe("Slack notification", () => {
 	it("is skipped quietly without a slack-webhook secret, and the run says so", async () => {
 		const site = await t.createSite();
