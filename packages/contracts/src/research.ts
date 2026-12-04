@@ -53,6 +53,26 @@ export const GapResultSchema = z.object({
 export type GapResult = z.infer<typeof GapResultSchema>;
 
 /**
+ * Whether the site's knowledge supports the proposed template (a stats post
+ * needs figures, a compare or best post needs evidence about the compared
+ * things). When it does not, research assigns `answer` and says why here.
+ */
+export const TemplateFitSchema = z.object({
+	/** The template discovery proposed. */
+	proposed: KeywordTemplateSchema,
+	/** The template stored on the keyword. */
+	assigned: KeywordTemplateSchema,
+	reason: z.string().max(500),
+	/** Knowledge chunks relevant to the question. */
+	relevantChunks: z.int().optional(),
+	/** stats: the distinct figures found in them. */
+	figures: z.array(z.string()).optional(),
+	/** compare: relevant chunks per compared side. */
+	sides: z.array(z.object({ side: z.string(), chunks: z.int() })).optional(),
+});
+export type TemplateFit = z.infer<typeof TemplateFitSchema>;
+
+/**
  * Why a candidate ranks where it does. `components` are 0-1 values, `weights`
  * the formula's weights, `inputs` the evidence the components were computed from.
  */
@@ -103,6 +123,8 @@ export const ScoreBreakdownSchema = z.object({
 	}),
 	/** The model's one-sentence reason, shown to the operator. */
 	note: z.string().max(500).nullable().default(null),
+	/** Whether the knowledge supports the proposed template, and the template assigned. */
+	templateFit: TemplateFitSchema.optional(),
 });
 export type ScoreBreakdown = z.infer<typeof ScoreBreakdownSchema>;
 

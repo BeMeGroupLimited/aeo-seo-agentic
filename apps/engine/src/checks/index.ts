@@ -7,7 +7,8 @@
  * Public interface:
  *   runGates(ctx, ports, post, draft, { deterministicOnly }) → { pass, results }
  *   checkDraft(ctx, ports, post, draft) → gates, plus at most ONE self-revision when review is
- *     the only failing gate and its score is at least `reviseMinScore`; all five gates then run again
+ *     the only failing gate and its score is at least `reviseMinScore`; all five gates then run again,
+ *     the review anchored to the first one (anchoredScore); the better of the two drafts is kept
  *   REVIEW_RUBRIC (rubric.ts): the one rubric the writer, the reviser and the reviewer share
  *   latestChecks(scope, postId) → latest stored result per gate
  * Thresholds come from `site.profile.gates` (GateThresholdsSchema defaults).
@@ -21,10 +22,10 @@ import { BudgetExceededError } from "../errors.ts";
 import { briefOf, type PostContent } from "../writing/content.ts";
 import type { ContentPorts } from "../writing/ports.ts";
 import { reviseDraft, type ReviewNotes } from "../writing/revise.ts";
-import { factsGate, originalGate, reviewGate, rulesGate, structureGate, type GateContext, type GateOutcome } from "./gates.ts";
+import { factsGate, originalGate, reviewGate, rulesGate, structureGate, type FixNote, type GateContext, type GateOutcome, type ReviewAnchor } from "./gates.ts";
 
-export { JSON_LD_KNOWN, JSON_LD_PRIMARY, type GateOutcome } from "./gates.ts";
-export { REVIEW_RUBRIC, RUBRIC_IDS } from "./rubric.ts";
+export { anchoredScore, JSON_LD_KNOWN, JSON_LD_PRIMARY, type GateOutcome, type ReviewAnchor } from "./gates.ts";
+export { CALIBRATION_EXAMPLES, REVIEW_RUBRIC, RUBRIC_IDS } from "./rubric.ts";
 
 export const jobs: JobDefinition[] = [];
 
@@ -38,14 +39,18 @@ export interface GateRun {
  * (release after an operator edit) the model checks are skipped: facts checks
  * chunk mapping only, rules the plain match only, and review is not re-run.
  */
-export async function runGates(ctx: JobContext, ports: ContentPorts, post: PostRecord, draft: Draft, opts: { deterministicOnly?: boolean } = {}): Promise<GateRun> {
-	const g: GateContext = { ctx, ports, post, draft, thresholds: ctx.site.profile.gates, deterministicOnly: opts.deterministicOnly ?? false };
+export async function runGates(ctx: JobContext, ports: ContentPorts, post: PostRecord, draft: Draft, opts: { deterministicOnly?: boolean; anchor?: ReviewAnchor } = {}): Promise<GateRun> {
+	const g: GateContext = { ctx, ports, post, draft, thresholds: ctx.site.profile.gates, deterministicOnly: opts.deterministicOnly ?? false, anchor: opts.anchor };
 	const results: GateOutcome[] = [await factsGate(g), await rulesGate(g), await originalGate(g), await structureGate(g)];
 	if (!g.deterministicOnly) results.push(await reviewGate(g));
+	await recordGates(ctx, post, results);
+	return { pass: results.every((r) => r.pass), results };
+}
+
+async function recordGates(ctx: JobContext, post: PostRecord, results: readonly GateOutcome[]): Promise<void> {
 	for (const r of results) {
 		await ctx.db.checks.record({ postId: post.id, gate: r.gate, pass: r.pass, reasons: r.reasons, runId: ctx.runId });
 	}
-	return { pass: results.every((r) => r.pass), results };
 }
 
 /** The latest stored result of each gate for a post. */
@@ -82,7 +87,15 @@ export interface RevisionRecord {
 	toScore: number | null;
 	/** The reviewer's notes the revision worked from. */
 	notes: ReviewNotes;
+	/** What the reviser says it did for each numbered fix (the re-review verifies it). */
+	fixNotes?: FixNote[];
+	/** Which draft is the post's final one: the revision, or the original when the revision did worse. */
+	kept?: "revised" | "original";
+	/** Why the original was kept. */
+	keptBecause?: string;
 	previousDraft?: Draft;
+	/** The revision that was not kept (when the original was). */
+	rejectedDraft?: Draft;
 	/** Deterministic issues left in the revised draft. */
 	lint?: { code: string; message: string }[];
 	costUsd?: number;
@@ -121,11 +134,29 @@ function revisable(ctx: JobContext, post: PostRecord, run: GateRun): ReviewNotes
 }
 
 /**
+ * Why the revision is worse than the original, or null when it is not: it
+ * fails a gate the original passed, or scores lower on review. A revision
+ * that passes every gate is never worse.
+ */
+function worseBecause(first: GateRun, second: GateRun, firstScore: number, secondScore: number | null): string | null {
+	if (second.pass) return null;
+	const failedBefore = new Set(first.results.filter((r) => !r.pass).map((r) => r.gate));
+	const newlyFailing = second.results.filter((r) => !r.pass && !failedBefore.has(r.gate)).map((r) => r.gate);
+	if (newlyFailing.length) return `the revision fails ${newlyFailing.join(", ")}, which the original passed`;
+	if (secondScore !== null && secondScore < firstScore) return `the revision scores ${secondScore} on review, below the original's ${firstScore}`;
+	return null;
+}
+
+/**
  * Run the five gates; when only the review gate fails (score ≥ reviseMinScore)
  * and the post was never revised, revise the draft ONCE from the reviewer's
- * notes and run all five gates again. Both attempts are recorded in `checks`;
- * the result is the final attempt. A budget stop during the revision leaves
- * the first attempt's result. Never more than one revision per post.
+ * notes and run all five gates again, with the review anchored to the first
+ * review (its fixes checked one by one; see anchoredScore). Both attempts are
+ * recorded in `checks`. When the revision is worse (fails a gate the original
+ * passed, or scores lower on review), the original draft is kept and its
+ * gate results are recorded once more as the final ones; else the revision
+ * is the final attempt. A budget stop during the revision leaves the first
+ * attempt's result. Never more than one revision per post.
  */
 export async function checkDraft(ctx: JobContext, ports: ContentPorts, post: PostRecord, draft: Draft): Promise<CheckedDraft> {
 	const first = await runGates(ctx, ports, post, draft);
@@ -145,7 +176,7 @@ export async function checkDraft(ctx: JobContext, ports: ContentPorts, post: Pos
 		return { ...first, post: saved, draft, attempts, revision };
 	}
 
-	let revision: RevisionRecord = { ...base, status: "revised", previousDraft: draft, lint: revised.lint, costUsd: revised.costUsd };
+	let revision: RevisionRecord = { ...base, status: "revised", fixNotes: revised.fixNotes, previousDraft: draft, lint: revised.lint, costUsd: revised.costUsd };
 	let saved = await ctx.db.posts.updateContent(post.id, {
 		title: revised.draft.title,
 		content: { ...post.content, draft: revised.draft, stripped: [...((post.content.stripped as PostContent["stripped"]) ?? []), ...revised.stripped], revision } satisfies PostContent,
@@ -154,7 +185,8 @@ export async function checkDraft(ctx: JobContext, ports: ContentPorts, post: Pos
 
 	let second: GateRun;
 	try {
-		second = await runGates(ctx, ports, saved, revised.draft);
+		const anchor: ReviewAnchor = { first: { score: notes.score, summary: notes.summary, criteria: notes.criteria, fixes: notes.fixes }, fixNotes: revised.fixNotes };
+		second = await runGates(ctx, ports, saved, revised.draft, { anchor });
 	} catch (e) {
 		if (!(e instanceof BudgetExceededError)) throw e;
 		revision = { ...revision, status: "checks_stopped_budget" };
@@ -163,6 +195,16 @@ export async function checkDraft(ctx: JobContext, ports: ContentPorts, post: Pos
 	}
 	attempts.push(summary(2, second));
 	revision = { ...revision, toScore: attempts[1]!.reviewScore };
+	const worse = worseBecause(first, second, notes.score, attempts[1]!.reviewScore);
+	if (worse) {
+		// Keep the better draft: the original and its outcome stand, recorded once more as the final checks.
+		revision = { ...revision, kept: "original", keptBecause: worse, rejectedDraft: revised.draft };
+		saved = await ctx.db.posts.updateContent(post.id, { title: draft.title, content: { ...saved.content, draft, revision } });
+		await recordGates(ctx, saved, first.results);
+		await ctx.db.audit.write({ action: "post.revision-not-kept", actor: ctx.actor, runId: ctx.runId, subjectType: "post", subjectId: post.id, detail: { fromScore: notes.score, toScore: revision.toScore, reason: worse } });
+		return { ...first, post: saved, draft, attempts, revision };
+	}
+	revision = { ...revision, kept: "revised" };
 	saved = await ctx.db.posts.updateContent(post.id, { content: { ...saved.content, revision } });
 	return { ...second, post: saved, draft: revised.draft, attempts, revision };
 }

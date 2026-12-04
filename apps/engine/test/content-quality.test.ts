@@ -75,26 +75,62 @@ function draft(w: World, over: Partial<DraftInput> = {}): DraftInput {
 
 type Reply = Record<string, unknown> | ((req: ModelRequest) => Record<string, unknown>);
 
-/** Script every agent; reviewer scores are used in order (the last repeats). */
-function script(w: World, opts: { writer?: Reply | Reply[]; reviser?: Reply; reviews: number[] }) {
+const FIX = 'Add a section "What to do after a missed day".';
+
+/** What a scripted re-review (after the one revision) reports. */
+interface ReReviewSpec {
+	score: number;
+	verdict?: "fixed" | "partly" | "not_fixed";
+	newIssues?: { criterion: string; issue: string; kind: "factual_risk" | "rule_breach" | "misleading_claim" | "minor"; why: string }[];
+}
+
+const isReReview = (req: ModelRequest) => req.system.includes("re-checking a post you reviewed before");
+const userText = (req: ModelRequest) => {
+	const first = req.messages[0]!.content;
+	return typeof first === "string" ? first : JSON.stringify(first);
+};
+
+/**
+ * Script every agent. `reviews[0]` is the first review; `reviews[1]` the
+ * anchored re-review after the revision (a number: fixes "fixed" at 8 or more,
+ * else "partly"), or a full spec, or a function of the request.
+ */
+function script(w: World, opts: { writer?: Reply | Reply[]; reviser?: Reply; reviews: [number, ...(number | ReReviewSpec | ((req: ModelRequest) => ReReviewSpec))[]] }) {
 	t.model.reset();
 	t.model.script("briefer", { workingTitle: "How to build a daily habit", outline: [{ heading: "Start small", points: ["one action"] }], targetLinks: [], evidenceChunkIds: w.human });
 	t.model.script("writer", (opts.writer ?? draft(w)) as never);
 	if (opts.reviser) t.model.script("reviser", opts.reviser as never);
 	t.model.script("fact-checker", { results: Array.from({ length: 20 }, (_, i) => ({ claim: i, entailed: true, note: "stated" })) });
 	t.model.script("rules-checker", { violations: [] });
-	t.model.script(
-		"reviewer",
-		opts.reviews.map((score) => ({
-			score,
+	const [first, ...again] = opts.reviews;
+	let n = 0;
+	t.model.script("reviewer", (req) => {
+		if (!isReReview(req)) {
+			return {
+				score: first,
+				criteria: [
+					{ name: "direct-answer", score: first, note: "answers in the first sentence" },
+					{ name: "usefulness", score: first - 1, note: "add what to do after a missed day" },
+				],
+				summary: first >= 8 ? "ready" : "close; thin on follow-ups",
+				fixes: first >= 8 ? [] : [FIX],
+			};
+		}
+		const raw = again[Math.min(n++, again.length - 1)]!;
+		const spec = typeof raw === "number" ? { score: raw } : typeof raw === "function" ? raw(req) : raw;
+		const verdict = spec.verdict ?? (spec.score >= 8 ? "fixed" : "partly");
+		return {
+			fixChecks: [{ fix: 0, verdict, note: verdict === "fixed" ? "the section is there" : "the section is thin" }],
 			criteria: [
-				{ name: "direct-answer", score, note: "answers in the first sentence" },
-				{ name: "usefulness", score: score - 1, note: "add what to do after a missed day" },
+				{ name: "direct-answer", score: spec.score, note: "answers in the first sentence" },
+				{ name: "usefulness", score: spec.score, note: "covers a missed day" },
 			],
-			summary: score >= 8 ? "ready" : "close; thin on follow-ups",
-			fixes: score >= 8 ? [] : ['Add a section "What to do after a missed day".'],
-		})),
-	);
+			newIssues: spec.newIssues ?? [],
+			score: spec.score,
+			summary: spec.score >= 8 ? "ready" : "still short of the bar",
+			fixes: verdict === "fixed" ? [] : [FIX],
+		};
+	});
 }
 
 let key = 0;
@@ -207,6 +243,93 @@ describe("self-revision in check-and-publish", () => {
 		expect(await t.store.list(w.site)).toEqual([]);
 		expect(await scope.audit.list({ action: "post.revised" })).toHaveLength(0);
 		expect((await scope.audit.list({ action: "budget.refused" })).length).toBeGreaterThan(0);
+	});
+});
+
+describe("the revision converges: better draft kept, anchored re-review", () => {
+	const reviewOf = async (site: Site, postId: string) => (await latestChecks(t.db.forSite(site.id), postId)).find((c) => c.gate === "review")!;
+
+	it("a revision that scores lower is not kept: the original draft and its outcome stand", async () => {
+		const w = await world();
+		const severe = { criterion: "accuracy", issue: "the new section promises a streak reset the app lacks", kind: "factual_risk" as const, why: "no chunk supports it" };
+		script(w, { reviews: [7, { score: 6, verdict: "partly", newIssues: [severe] }], reviser: revisedDraft(w) as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		expect(post.title).toBe("How to build a daily habit");
+		const scope = t.db.forSite(w.site.id);
+		const stored = await scope.posts.get(post.id);
+		expect(stored.content.draft).toMatchObject({ title: "How to build a daily habit" });
+		expect(stored.content.revision).toMatchObject({ kept: "original", fromScore: 7, toScore: 6, rejectedDraft: { title: "How to build a daily habit that sticks" } });
+		// The final checks are the original's: held at its review score, nothing else failing.
+		const failing = (await latestChecks(scope, post.id)).filter((c) => !c.pass);
+		expect(failing.map((c) => c.gate)).toEqual(["review"]);
+		expect(failing[0]!.reasons[0]).toMatchObject({ code: "review_score_low", detail: { score: 7, fixes: [FIX] } });
+		expect((await capRun(w.site)).output).toMatchObject({
+			attempts: [{ attempt: 1, reviewScore: 7 }, { attempt: 2, reviewScore: 6 }],
+			revision: { status: "revised", fromScore: 7, toScore: 6, kept: "original" },
+		});
+		expect(await scope.audit.list({ action: "post.revision-not-kept" })).toHaveLength(1);
+	});
+
+	it("a revision that fails a gate the original passed is not kept, even with a higher review", async () => {
+		const w = await world();
+		const broken = draft(w, { title: "How to build a daily habit that sticks", links: { internal: [{ href: w.cta[0]!, anchor: "Sign up" }], outbound: [] } });
+		script(w, { reviews: [7, 9], reviser: broken as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		expect(post.title).toBe("How to build a daily habit");
+		const scope = t.db.forSite(w.site.id);
+		expect((await latestChecks(scope, post.id)).filter((c) => !c.pass).map((c) => c.gate)).toEqual(["review"]);
+		expect((await scope.posts.get(post.id)).content.revision).toMatchObject({ kept: "original", keptBecause: expect.stringContaining("structure") });
+	});
+
+	it("the re-review gets the first review's fixes and the reviser's notes: all fixed at 8 publishes", async () => {
+		const w = await world();
+		const reviser = { ...revisedDraft(w), fixNotes: [{ fix: 0, status: "done", change: 'Added the section "What to do after a missed day".' }] };
+		// Scores 8 only when it was shown the numbered fix and the reviser's note for it; else 5.
+		const reReview = (req: ModelRequest): ReReviewSpec => {
+			const text = userText(req);
+			return text.includes(`[0] ${FIX}`) && text.includes("[0] done: Added the section") ? { score: 8, verdict: "fixed" } : { score: 5, verdict: "not_fixed" };
+		};
+		script(w, { reviews: [7, reReview], reviser: reviser as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		expect(t.store.get(w.site, post.storeId!)?.draft).toMatchObject({ title: "How to build a daily habit that sticks" });
+		const scope = t.db.forSite(w.site.id);
+		expect((await scope.posts.get(post.id)).content.revision).toMatchObject({ kept: "revised", fixNotes: [{ fix: 0, status: "done" }] });
+		expect((await scope.posts.get(post.id)).content.draft).not.toHaveProperty("fixNotes");
+		expect((await capRun(w.site)).output).toMatchObject({ published: true, attempts: [{ reviewScore: 7 }, { pass: true, reviewScore: 8 }] });
+	});
+
+	it("a minor new issue does not pull the re-review below the anchored score: all fixes done reaches the bar", async () => {
+		const w = await world();
+		const minor = { criterion: "tone", issue: "one sentence could be shorter", kind: "minor" as const, why: "style only" };
+		script(w, { reviews: [7.2, { score: 7, verdict: "fixed", newIssues: [minor] }], reviser: revisedDraft(w) as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		expect((await capRun(w.site)).output).toMatchObject({ attempts: [{ reviewScore: 7.2 }, { pass: true, reviewScore: 8 }], revision: { kept: "revised", toScore: 8 } });
+	});
+
+	it("partly fixed: the score moves halfway to the bar and a minor issue cannot lower it; the revision is kept but held", async () => {
+		const w = await world();
+		const minor = { criterion: "structure", issue: "a heading could be clearer", kind: "minor" as const, why: "wording" };
+		script(w, { reviews: [7, { score: 6.5, verdict: "partly", newIssues: [minor] }], reviser: revisedDraft(w) as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		expect(post.title).toBe("How to build a daily habit that sticks");
+		const review = await reviewOf(w.site, post.id);
+		expect(review.reasons[0]).toMatchObject({ code: "review_score_low", detail: { score: 7.5, rawScore: 6.5, fixes: [FIX] } });
+		expect((await capRun(w.site)).output).toMatchObject({ revision: { fromScore: 7, toScore: 7.5, kept: "revised" } });
 	});
 });
 
