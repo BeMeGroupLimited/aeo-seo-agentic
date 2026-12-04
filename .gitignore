@@ -10,3 +10,6 @@ coverage/
 # Demo stack runtime files: stand-in profile endpoint, fetched client brand assets
 infra/demo/.runtime/
 .emdash/
+
+# MVP stack runtime files: registry with local DB passwords, generated compose/Caddy, client assets
+infra/mvp/.runtime/

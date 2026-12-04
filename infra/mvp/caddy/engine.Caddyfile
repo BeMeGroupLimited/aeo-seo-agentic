@@ -1,0 +1,49 @@
+# Engine edge for the MVP stack (Caddy). Routing is by pattern: a provisioned
+# site's container is the compose service `site-{site}`, so adding a site never
+# changes this file.
+#   :8000  public. Client proxies rewrite client-host/blog/* to /s/{site}/blog/*.
+#          /s/{site} is stripped, so EmDash (Astro base "/blog") sees /blog/*.
+#          EmDash's admin and API are never routed here, not even under the
+#          site path (EmDash serves /_emdash both at the root and under /blog).
+#   :8001  internal. The engine reaches each site's API as /s/{site}/_emdash/*.
+# A site that is not provisioned has no container: the proxy fails and the
+# visitor gets a plain 404.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:8000 {
+	@emdash path_regexp emdash (?i)^/s/[^/]+/blog/_emdash(/.*)?$
+	handle @emdash {
+		respond "Not found" 404
+	}
+	@site path_regexp site ^/s/([a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?)/blog(/.*)?$
+	handle @site {
+		uri strip_prefix /s/{re.site.1}
+		reverse_proxy site-{re.site.1}:4321
+	}
+	handle {
+		respond "Not found" 404
+	}
+	handle_errors 502 503 504 {
+		respond "Not found" 404
+	}
+}
+
+:8001 {
+	@api path_regexp api ^/s/([a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?)/_emdash/
+	handle @api {
+		uri strip_prefix /s/{re.api.1}
+		reverse_proxy site-{re.api.1}:4321
+	}
+	handle {
+		respond "Not found" 404
+	}
+	handle_errors 502 503 504 {
+		respond "Not found" 404
+	}
+}

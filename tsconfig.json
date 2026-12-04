@@ -12,5 +12,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["tests/**/*.ts", "vitest.*.ts", "infra/demo/scripts/**/*.ts"]
+  "include": ["tests/**/*.ts", "vitest.*.ts", "infra/demo/scripts/**/*.ts", "infra/mvp/scripts/**/*.ts"]
 }
