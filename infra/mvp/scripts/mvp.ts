@@ -642,6 +642,12 @@ async function status() {
 /** A second API on the host, bound to 127.0.0.1 so one-click dev login is allowed (never in production). */
 function admin() {
 	const env = readEnv();
+	// The host API serves the built admin (apps/admin/dist); build it once if this checkout has none.
+	if (!existsSync(path.join(REPO_DIR, "apps/admin/dist/index.html"))) {
+		console.log("[admin] building the admin UI once (apps/admin/dist) ...");
+		const built = spawnSync("pnpm", ["--filter", "admin", "build"], { cwd: REPO_DIR, stdio: "inherit" });
+		if (built.status !== 0) throw new Error("building the admin UI failed");
+	}
 	const child = spawn("node", [path.join(REPO_DIR, "apps/engine/src/main.ts"), "api"], {
 		cwd: path.join(REPO_DIR, "apps/engine"),
 		stdio: "inherit",
