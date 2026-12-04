@@ -7,9 +7,10 @@ pnpm install
 pnpm mvp:up          # .env with fresh secrets (first run), builds images if missing or stale,
                      # starts everything, waits for health, migrates, creates the operator
 pnpm demo:assets     # optional, once: BeMe's public logo and fonts for the stand-in
-pnpm mvp:seed-beme   # creates BeMe (bemeapp.ai, /blog, its theme and CTAs), provisions it, leaves it paused
+pnpm mvp:seed-beme   # through the admin API: creates BeMe (bemeapp.ai, /blog, its theme and CTAs), provisions it,
+                     # connects LOCAL_REPO_DIR as its repo, queues crawl → code-read → brand-pack; leaves it paused
 pnpm mvp:status      # containers, sites, store status, URLs
-pnpm mvp:down        # stop; data volumes stay (`pnpm mvp:down -v` deletes them)
+pnpm mvp:down        # stop; data volumes stay (`pnpm mvp:down -v` deletes them and resets the site registry)
 ```
 
 `MVP_REBUILD=1 pnpm mvp:up` forces image rebuilds. `MVP_CONTAINER_CLI=docker` uses Docker instead of Podman. Builds run through `~/dev/heavy` when it exists.
@@ -69,7 +70,12 @@ Request flow: `bemeapp.ai/blog/x` (`127.0.0.1:18310/blog/x`) → client stand-in
 
 Each site container gets its profile twice: `SITE_PROFILE_JSON` at provisioning (the fallback) and `SITE_PROFILE_URL` = `http://engine-api:18100/internal/sites/<id>/site-profile` with its own `SITE_PROFILE_TOKEN` (an HMAC of the site id under `ENGINE_INTERNAL_KEY`). The site re-reads it every 5 seconds here (`SITE_PROFILE_TTL_SECONDS`), so a colour edit in the admin shows on the blog within seconds. A theme the blog could not render (contrast below WCAG AA, stray font faces) is refused by the API with 400.
 
+## BeMe's code (code-read)
+
+Set `LOCAL_REPO_DIR=/path/to/beme-core` in `infra/mvp/.env` (any read-only checkout), then `pnpm mvp:up` again. The worker mounts it read-only at `/repos/site`; `pnpm mvp:seed-beme` connects it as BeMe's `local` repository. Development only: the engine refuses local repositories when `NODE_ENV=production`.
+
 ## Tests
+
 
 ```sh
 pnpm test:mvp        # tests/e2e/mvp.e2e.test.ts: the worker runs on the fixture model for the test
@@ -81,3 +87,12 @@ EMDASH_CONTRACT=1 EMDASH_CONTRACT_STACK=mvp pnpm --filter engine test test/emdas
 The e2e test publishes one post to BeMe and unpublishes it, so BeMe's engine records keep one unpublished post per run. It resumes BeMe and raises its daily cap by one for the run, then puts both back.
 
 `MODEL_PORT=fixture` is refused when `NODE_ENV=production`.
+
+## Live smoke (real Claude, cost-capped)
+
+```sh
+ANTHROPIC_API_KEY=… pnpm mvp:up && ANTHROPIC_API_KEY=… pnpm mvp:seed-beme
+pnpm exec node infra/mvp/scripts/live-smoke.ts --out ~/dev/tmp/mvp-integration --cap 3
+```
+
+Through the admin API: waits for onboarding, adds ten operator facts from bemeapp.ai's public pages, runs a small research pass, approves the best candidate, resumes BeMe, runs `write`, and reports each gate, the URL, canonical and JSON-LD, the spend and a 1440-wide screenshot (host Chrome, `CHROME_PATH` to override). BeMe is paused again at the end; the run stops once spend passes the cap.
