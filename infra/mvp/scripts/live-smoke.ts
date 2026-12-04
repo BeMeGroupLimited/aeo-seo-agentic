@@ -105,7 +105,7 @@ log(`facts: ${added} added (${FACTS.length} total)`);
 // 3. A small research pass, then approve the best candidate.
 await guard("research");
 // A keyword already approved (an earlier run) is written first; otherwise research and approve one.
-let keyword = ((await api(`${S}/backlog`)).body.keywords as any[])[0];
+let keyword = ((await api(`${S}/backlog`)).body.keywords as any[]).find((k) => k.status === "approved");
 const fromBacklog = Boolean(keyword);
 if (!keyword) keyword = ((await api(`${S}/keywords?status=new&limit=50`)).body.keywords as any[])[0];
 if (!keyword) {
