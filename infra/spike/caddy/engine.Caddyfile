@@ -1,0 +1,50 @@
+# Engine edge (Caddy). Two listeners:
+#   :8000  public. Client proxies rewrite client-host/blog/* to /s/{site}/blog/*.
+#          Only each site's path is routed; /s/{site} is stripped, so EmDash
+#          (Astro base "/blog") sees /blog/*. EmDash's admin and API are never
+#          routed here, not even under the site path.
+#   :8001  internal. The engine reaches each site's API as /s/{site}/_emdash/*.
+#          Never exposed to client domains.
+{
+	admin off
+	auto_https off
+	servers {
+		# Client proxies sit on the private network; keep their X-Forwarded-*
+		# headers so the spike sees whatever a client proxy forwards.
+		trusted_proxies static private_ranges
+	}
+}
+
+:8000 {
+	@emdash path_regexp emdash (?i)^/s/[^/]+/blog/_emdash(/.*)?$
+	handle @emdash {
+		respond "Not found" 404
+	}
+	@site_a path /s/a/blog /s/a/blog/*
+	handle @site_a {
+		uri strip_prefix /s/a
+		reverse_proxy site-a:4321
+	}
+	@site_b path /s/b/blog /s/b/blog/*
+	handle @site_b {
+		uri strip_prefix /s/b
+		reverse_proxy site-b:4321
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+:8001 {
+	handle /s/a/_emdash/* {
+		uri strip_prefix /s/a
+		reverse_proxy site-a:4321
+	}
+	handle /s/b/_emdash/* {
+		uri strip_prefix /s/b
+		reverse_proxy site-b:4321
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

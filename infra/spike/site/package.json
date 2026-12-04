@@ -1,0 +1,24 @@
+{
+  "name": "@aeo-seo-agentic/spike-site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "M0 spike: one EmDash site (store) on Node + Postgres, served under the site path /blog. One image serves every site; the site is chosen by runtime env.",
+  "packageManager": "pnpm@11.29.0",
+  "scripts": {
+    "build": "astro build",
+    "start": "node ./dist/server/entry.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.1.15",
+    "@astrojs/react": "7.1.9",
+    "astro": "7.4.14",
+    "emdash": "1.7.0",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "emdash": {
+    "seed": "seed/seed.json"
+  }
+}

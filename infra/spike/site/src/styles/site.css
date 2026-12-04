@@ -1,0 +1,7 @@
+/* Bare reader theme for the M0 spike. Emitted as a file so the spike proves
+   /blog/_astro/* assets load on the client domain through the rewrite. */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+body { margin: 0 auto; max-width: 42rem; padding: 1.5rem; }
+.site-header { margin-bottom: 2rem; font-weight: 600; }
+.answer { font-size: 1.125rem; border-left: 3px solid currentColor; padding-left: 1rem; }
+.faq dt { font-weight: 600; margin-top: 1rem; }

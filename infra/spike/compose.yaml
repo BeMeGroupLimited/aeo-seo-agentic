@@ -1,0 +1,99 @@
+# M0 EmDash spike: Postgres, two EmDash sites (stores), the engine edge (Caddy)
+# and a stand-in client proxy with the /blog rewrite. Start with `pnpm spike:up`.
+# Host ports bind to 127.0.0.1 only:
+#   18081  client-a.example   (client proxy, site A)
+#   18082  client-b.example   (client proxy, site B)
+#   18088  engine-internal    (site APIs as /s/{site}/_emdash/*, engine only)
+#   15432  postgres           (spike bootstrap only)
+name: aeo-m0-spike
+
+x-site: &site
+  image: localhost/aeo-spike-site:m0
+  build:
+    context: ./site
+  restart: unless-stopped
+  # node as PID 1 ignores SIGTERM; a tiny init forwards it so stops are clean.
+  init: true
+  mem_limit: 512m
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:4321/blog/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+    interval: 5s
+    timeout: 10s
+    retries: 30
+    start_period: 10s
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm spike:up to create infra/spike/.env}
+      SITE_A_DB_PASSWORD: ${SITE_A_DB_PASSWORD:?missing in .env}
+      SITE_B_DB_PASSWORD: ${SITE_B_DB_PASSWORD:?missing in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init-sites.sh:/docker-entrypoint-initdb.d/10-sites.sh:ro,z
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "site_b"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  site-a:
+    <<: *site
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: site_a
+      PGDATABASE: site_a
+      PGPASSWORD: ${SITE_A_DB_PASSWORD}
+      EMDASH_SITE_URL: https://client-a.example
+      SPIKE_DEBUG_ECHO: "1"
+
+  site-b:
+    <<: *site
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: site_b
+      PGDATABASE: site_b
+      PGPASSWORD: ${SITE_B_DB_PASSWORD}
+      EMDASH_SITE_URL: https://client-b.example
+      SPIKE_DEBUG_ECHO: "1"
+
+  engine-edge:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./caddy/engine.Caddyfile:/etc/caddy/Caddyfile:ro,z
+    ports:
+      - "127.0.0.1:18088:8001"
+    depends_on:
+      - site-a
+      - site-b
+
+  client-proxy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./caddy/client.Caddyfile:/etc/caddy/Caddyfile:ro,z
+    ports:
+      - "127.0.0.1:18081:9001"
+      - "127.0.0.1:18082:9002"
+    depends_on:
+      - engine-edge
+
+volumes:
+  pgdata:

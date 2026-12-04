@@ -1,0 +1,38 @@
+# Stand-in for the client websites (hookup level B). Each listener is one
+# client domain; its only change is one rewrite of the site path to the engine:
+#   client-host/blog/*  ->  engine /s/{site}/blog/*
+# Everything else is the client's own app. The Host header passes through
+# unchanged, and incoming X-Forwarded-* headers are trusted from anyone: this
+# is the worst case, so forged headers reach EmDash and the test can prove
+# they do not change canonical, JSON-LD or sitemap URLs.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+}
+
+# client-a.example
+:9001 {
+	@blog path /blog /blog/*
+	handle @blog {
+		rewrite * /s/a{uri}
+		reverse_proxy engine-edge:8000
+	}
+	handle {
+		respond "Client A app" 200
+	}
+}
+
+# client-b.example
+:9002 {
+	@blog path /blog /blog/*
+	handle @blog {
+		rewrite * /s/b{uri}
+		reverse_proxy engine-edge:8000
+	}
+	handle {
+		respond "Client B app" 200
+	}
+}
