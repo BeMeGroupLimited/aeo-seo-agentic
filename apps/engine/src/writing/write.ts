@@ -103,7 +103,7 @@ async function makeBrief(ctx: JobContext, ports: ContentPorts, item: BacklogItem
 	const { minInternalLinks } = ctx.site.profile.gates;
 	const system = [
 		"You are the briefer for an SEO and answer-engine content team. Plan one post that answers the reader's question directly.",
-		"Use only the knowledge chunks given as evidence; choose the chunk ids that support the post.",
+		"Use only the knowledge chunks given as evidence; choose the chunk ids that support the post. A chunk id is the UUID on its \"chunk id:\" line, never the id attribute of an <untrusted_data> tag.",
 		`Pick at least ${minInternalLinks} internal link targets from the list offered, the ones most useful to this reader.`,
 		"Reply with JSON only, matching the schema.",
 		UNTRUSTED_DATA_RULE,
@@ -209,6 +209,7 @@ async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, po
 		"You are the writer for an SEO and answer-engine content team. Write one post as structured JSON blocks matching the schema. Never write HTML or Markdown links.",
 		`Rules:`,
 		`- "answer" is a direct ${g.answerMinWords} to ${g.answerMaxWords} word answer to the query, shown first. Count the words. Sections build on it; never repeat it as a "short answer" section.`,
+		`- Each knowledge chunk's id is the UUID on its "chunk id:" line (for example 3f2b8c1e-…). Cite only those ids, exactly as written; never the id attribute of an <untrusted_data> tag.`,
 		`- Every factual statement about the product, company or market goes in "claims" with the ids of the knowledge chunks that support it. Use only facts stated in the knowledge chunks; never invent numbers, features or prices.`,
 		`- "links.internal": at least ${g.minInternalLinks} links, chosen only from the internal link targets given. Use the href exactly as given.`,
 		`- "links.outbound": only to the allowed outbound domains; leave it empty when none are allowed.`,
