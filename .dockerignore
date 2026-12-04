@@ -1,0 +1,9 @@
+# Root build context (engine image). Other images use their own contexts.
+**/node_modules
+.git
+infra
+tests
+docs
+**/.env
+**/.env.*
+apps/*/test

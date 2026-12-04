@@ -1,0 +1,34 @@
+# Test infrastructure for `pnpm --filter engine test` (project aeo-test, kept
+# apart from the aeo-dev data). Data lives in tmpfs and is thrown away on down.
+#   18110  postgres (pgvector)
+#   18111  redis
+name: aeo-test
+
+services:
+  postgres:
+    image: docker.io/pgvector/pgvector:0.8.7-pg17-bookworm
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: test
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=200"]
+    tmpfs:
+      - /var/lib/postgresql/data:size=512m
+    ports:
+      - "127.0.0.1:18110:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: docker.io/library/redis:8.8.4-alpine
+    mem_limit: 128m
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:18111:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

@@ -1,0 +1,90 @@
+# Local engine stack (project aeo-dev). Start with `pnpm dev:up`.
+# Host ports bind to 127.0.0.1 only:
+#   18100  engine-api   (admin API, /api/health)
+#   18101  postgres     (pgvector, database "aeo")
+#   18102  redis        (queues and schedules)
+# Secrets come from infra/dev/.env (git-ignored, created by scripts/env.sh).
+name: aeo-dev
+
+x-engine: &engine
+  image: localhost/aeo-engine:dev
+  build:
+    context: ../..
+    dockerfile: apps/engine/Dockerfile
+  restart: unless-stopped
+  mem_limit: 384m
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment: &engine-env
+    NODE_ENV: development
+    DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?run pnpm dev:up to create infra/dev/.env}@postgres:5432/aeo
+    REDIS_URL: redis://redis:6379
+    ENGINE_MASTER_KEYS: ${ENGINE_MASTER_KEYS:?missing in infra/dev/.env}
+    MODEL_DEFAULT: ${MODEL_DEFAULT:-claude-sonnet-5-5}
+
+services:
+  postgres:
+    image: docker.io/pgvector/pgvector:0.8.7-pg17-bookworm
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm dev:up to create infra/dev/.env}
+      POSTGRES_DB: aeo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:18101:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "aeo"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: docker.io/library/redis:8.8.4-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:18102:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  engine-api:
+    <<: *engine
+    command: ["api"]
+    environment:
+      <<: *engine-env
+      # Inside the container the API must listen on all interfaces; the host
+      # port is still bound to 127.0.0.1. Dev login stays off here (it needs a
+      # 127.0.0.1 bind); run the API on the host for one-click login.
+      API_HOST: 0.0.0.0
+      API_PORT: "18100"
+    ports:
+      - "127.0.0.1:18100:18100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18100/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  engine-worker:
+    <<: *engine
+    command: ["worker"]
+    environment:
+      <<: *engine-env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WORKER_CONCURRENCY: "2"
+
+volumes:
+  pgdata:
+  redisdata:

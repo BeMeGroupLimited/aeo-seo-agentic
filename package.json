@@ -15,7 +15,11 @@
     "spike:up": "sh infra/spike/scripts/up.sh",
     "spike:down": "sh infra/spike/scripts/down.sh",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm -r build",
+    "test": "pnpm --filter engine test",
+    "dev:up": "sh infra/dev/scripts/up.sh",
+    "dev:down": "sh infra/dev/scripts/down.sh"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

@@ -1,0 +1,38 @@
+{
+  "name": "engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:down": "podman compose -p aeo-test -f ../../infra/dev/compose.test.yaml down -v",
+    "start:api": "node src/main.ts api",
+    "start:worker": "node src/main.ts worker",
+    "migrate": "node src/cli/migrate.ts",
+    "db:generate": "drizzle-kit generate",
+    "operator:create": "node src/cli/operator-create.ts",
+    "operator:code": "node src/cli/operator-code.ts",
+    "secrets:rotate": "node src/cli/secrets-rotate.ts",
+    "keys:generate": "node src/cli/keys-generate.ts"
+  },
+  "dependencies": {
+    "@aeo/contracts": "workspace:*",
+    "@anthropic-ai/sdk": "1.16.0",
+    "@hono/node-server": "2.1.11",
+    "bullmq": "6.7.11",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.23",
+    "ioredis": "6.1.1",
+    "otplib": "13.6.0",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
