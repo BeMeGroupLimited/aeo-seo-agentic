@@ -9,3 +9,4 @@ coverage/
 
 # Demo stack runtime files: stand-in profile endpoint, fetched client brand assets
 infra/demo/.runtime/
+.emdash/
