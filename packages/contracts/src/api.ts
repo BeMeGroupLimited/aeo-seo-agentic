@@ -48,6 +48,8 @@ export type AuthConfigResponse = z.infer<typeof AuthConfigResponseSchema>;
 export const SiteCreateRequestSchema = z.object({
 	slug: SiteSlugSchema.optional(),
 	profile: SiteProfileSchema,
+	/** Start learning the site right away: crawl, then code-read (if a repo is connected), then the brand pack draft. */
+	onboard: z.boolean().default(false),
 });
 export type SiteCreateRequest = z.input<typeof SiteCreateRequestSchema>;
 

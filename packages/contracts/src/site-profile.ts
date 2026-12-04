@@ -87,10 +87,19 @@ export const SiteProfileSchema = z.object({
 	monthlyBudgetUsd: z.number().min(0).max(10_000).default(150),
 	/** New sites start paused so nothing publishes until an operator switches them on. */
 	paused: z.boolean().default(true),
+	/** Pages per crawl (knowledge `crawl` job); a run's input may lower it. */
+	crawlMaxPages: z.int().min(1).max(500).default(40),
+	/**
+	 * The site's code repository, read-only. `github` uses the per-site secret
+	 * `github-token`; `local` (a checkout path on the worker) is for development
+	 * only and is refused when NODE_ENV=production. A site with a repo cannot be
+	 * resumed until it is connected and `code-read` has succeeded once.
+	 */
 	repo: z
 		.object({
-			provider: z.enum(["github", "none"]).default("none"),
+			provider: z.enum(["github", "local", "none"]).default("none"),
 			url: z.url().nullable().default(null),
+			path: z.string().min(1).max(1000).nullable().default(null),
 			connected: z.boolean().default(false),
 		})
 		.prefault({}),
