@@ -11,7 +11,9 @@
  *   4. check each survivor against the web (strong exact-answer pages? competitors cited? people asking it?
  *      do we have a page?) and score it with the transparent formula in score.ts (ai-gap-v2: AI gap, demand
  *      across distinct asking places, product fit with intent, specificity, coverage by our product facts);
- *   5. store the top 15-25 as `new` keywords with their score breakdown, then tell Slack if the site has a
+ *   5. check the proposed template against the site's knowledge (fit.ts): `stats` needs ≥3 relevant figures,
+ *      `compare`/`best` need evidence about the compared things; otherwise `answer`, with why in the breakdown;
+ *   6. store the top 15-25 as `new` keywords with their score breakdown, then tell Slack if the site has a
  *      `slack-webhook` secret.
  * Public interface: `jobs`, `createResearchJob({ loadContext })`, `ResearchContext`, `computeScore`.
  */
@@ -21,13 +23,16 @@ import { describeNotify, notifyBatchReady } from "../approval/notify.ts";
 import { EngineError } from "../errors.ts";
 import { DEFAULT_SCHEDULES } from "../jobs/schedules.ts";
 import { defineJob, type JobContext } from "../jobs/types.ts";
+import { retrieve } from "../knowledge/index.ts";
 import { loadResearchContext, type ResearchContext } from "./context.ts";
+import { FIT_K, templateFit, type Retrieve } from "./fit.ts";
 import { discoverPrompt, gapPrompt, SYSTEM, webSearchTool } from "./prompts.ts";
 import { computeScore, factCoverage } from "./score.ts";
 import { DiscoveryOutputSchema, GapOutputSchema } from "./schemas.ts";
 import { cleanText, forbiddenTopicIn, hostOf, isNearDuplicate, isOwnHost, similarity } from "./text.ts";
 
 export { loadResearchContext, type ResearchContext } from "./context.ts";
+export { comparedSides, figuresIn, isRelevant, templateFit } from "./fit.ts";
 export { AI_GAP_WEIGHTS, COMPETITOR_BOOST, computeScore, factCoverage, FORMULA_VERSION, INTENT_VALUE, RANK_WEIGHTS } from "./score.ts";
 export * from "./text.ts";
 
@@ -214,6 +219,22 @@ export function createResearchJob(opts: { loadContext?: (db: Ctx["db"]) => Promi
 			}
 
 			const ranked = [...scored.entries()].sort(([, a], [, b]) => b.breakdown.rank - a.breakdown.rank || b.breakdown.aiGap - a.breakdown.aiGap).slice(0, input.maxCandidates);
+
+			// Template fit: a stats/compare/best post only when the knowledge can support it.
+			const fromKnowledge: Retrieve = async (q) => (await retrieve(ctx.db, q, { k: FIT_K, evidenceOnly: true })).map((c) => ({ id: c.id, text: c.text }));
+			const fromFacts: Retrieve = async () => ctxInfo.productFacts.map((text, i) => ({ id: `fact-${i}`, text }));
+			for (const [c, s] of ranked) {
+				let fit;
+				try {
+					fit = await templateFit(c.question, c.template, fromKnowledge);
+				} catch (e) {
+					ctx.log("template fit: knowledge retrieval failed, using product facts", { reason: (e as Error).message });
+					fit = await templateFit(c.question, c.template, fromFacts);
+				}
+				s.breakdown = { ...s.breakdown, templateFit: fit };
+				c.template = fit.assigned;
+			}
+
 			const inserted = await ctx.db.keywords.insertBatch(
 				ranked.map(([c, s]) => ({
 					question: c.question,
