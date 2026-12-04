@@ -1,0 +1,23 @@
+---
+import type { CalloutBlock } from "../../lib/content-model";
+
+interface Props {
+	node: CalloutBlock;
+}
+const { node } = Astro.props;
+const heading = node.title ?? (node.tone === "takeaway" ? "Key takeaways" : undefined);
+---
+
+<aside class:list={["callout", `callout--${node.tone}`]} aria-label={heading ?? (node.tone === "warning" ? "Warning" : "Note")}>
+	{heading && <p class="callout__title">{heading}</p>}
+	{node.text && <p>{node.text}</p>}
+	{
+		node.points && (
+			<ul>
+				{node.points.map((point) => (
+					<li>{point}</li>
+				))}
+			</ul>
+		)
+	}
+</aside>

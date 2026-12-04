@@ -1,0 +1,29 @@
+---
+import type { RankedListBlock } from "../../lib/content-model";
+
+interface Props {
+	node: RankedListBlock;
+}
+const { node } = Astro.props;
+const ItemHeading = node.itemHeading === 2 ? "h2" : "h3";
+---
+
+<section class="ranking" aria-label={node.title ?? "Ranked list"}>
+	{node.title && <h2>{node.title}</h2>}
+	<ol class="ranking__list">
+		{
+			node.items.map((item, index) => (
+				<li class="pick" id={`pick-${index + 1}`}>
+					<span class="pick__rank" aria-hidden="true">
+						{index + 1}
+					</span>
+					<div class="pick__body">
+						<ItemHeading class="pick__name">{item.url ? <a href={item.url}>{item.name}</a> : item.name}</ItemHeading>
+						{item.bestFor && <p class="pick__best-for">Best for {item.bestFor}</p>}
+						<p>{item.text}</p>
+					</div>
+				</li>
+			))
+		}
+	</ol>
+</section>

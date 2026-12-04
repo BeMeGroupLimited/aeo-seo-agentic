@@ -1,0 +1,9 @@
+---
+import NotFound from "../components/NotFound.astro";
+import { getSiteProfile } from "../lib/profile";
+
+const profile = await getSiteProfile();
+Astro.response.status = 404;
+---
+
+<NotFound profile={profile} />

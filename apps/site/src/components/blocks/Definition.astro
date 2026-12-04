@@ -1,0 +1,14 @@
+---
+import type { DefinitionBlock } from "../../lib/content-model";
+
+interface Props {
+	node: DefinitionBlock;
+}
+const { node } = Astro.props;
+---
+
+<dl class="definition">
+	<dt class="definition__term"><dfn>{node.term}</dfn></dt>
+	<dd class="definition__text">{node.text}</dd>
+	{node.aliases && node.aliases.length > 0 && <dd class="definition__aliases">Also called {node.aliases.join(", ")}</dd>}
+</dl>

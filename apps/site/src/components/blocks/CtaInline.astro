@@ -1,0 +1,15 @@
+---
+import type { CtaBlock } from "../../lib/content-model";
+import { getSiteProfile } from "../../lib/profile";
+import CtaPanel from "../CtaPanel.astro";
+
+interface Props {
+	node: CtaBlock;
+}
+const { node } = Astro.props;
+const profile = await getSiteProfile();
+const cta = profile.ctas.find((item) => item.id === node.ctaId);
+if (!cta) console.warn(`[content] cta block references unknown cta id "${node.ctaId}"`);
+---
+
+{cta && <CtaPanel cta={cta} compact />}

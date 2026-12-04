@@ -1,0 +1,56 @@
+---
+import { getEmDashCollection } from "emdash";
+import Base from "../layouts/Base.astro";
+import { toPostView } from "../lib/content-model";
+import { formatDate } from "../lib/format";
+import { getSiteProfile } from "../lib/profile";
+import { jsonLd, publicUrl, sitePath } from "../lib/site";
+import { graphDocument, indexGraph } from "../lib/structured-data";
+
+const profile = await getSiteProfile();
+const { entries, error } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 50,
+});
+if (error) throw error;
+const posts = entries
+	.map((entry) => toPostView({ id: entry.id, data: entry.data as Record<string, unknown> }))
+	.filter((post) => !post.seo.noIndex);
+const title = profile.blog.title;
+---
+
+<Base
+	profile={profile}
+	title={title}
+	description={profile.blog.description}
+	canonical={publicUrl("/")}
+	jsonLd={jsonLd(graphDocument(indexGraph(profile, posts)))}
+>
+	<section class="index">
+		<header class="index__header">
+			<h1>{title}</h1>
+			{profile.blog.description && <p class="index__description">{profile.blog.description}</p>}
+		</header>
+		{
+			posts.length > 0 ? (
+				<ol class="post-list">
+					{posts.map((post) => (
+						<li class="post-card">
+							<h2 class="post-card__title">
+								<a href={sitePath(`/${post.slug}`)}>{post.title}</a>
+							</h2>
+							{post.answer && <p class="post-card__answer">{post.answer}</p>}
+							{post.publishedAt && (
+								<p class="post-card__meta">
+									<time datetime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt, profile.language)}</time>
+								</p>
+							)}
+						</li>
+					))}
+				</ol>
+			) : (
+				<p class="index__empty">No posts yet. New posts appear here as soon as they are published.</p>
+			)
+		}
+	</section>
+</Base>

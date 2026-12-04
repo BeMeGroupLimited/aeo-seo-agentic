@@ -1,0 +1,18 @@
+---
+import Base from "../layouts/Base.astro";
+import type { SiteProfile } from "../lib/profile";
+import { sitePath } from "../lib/site";
+
+interface Props {
+	profile: SiteProfile;
+}
+const { profile } = Astro.props;
+---
+
+<Base profile={profile} title="Page not found" robots="noindex, follow">
+	<section class="status-page">
+		<h1>Page not found</h1>
+		<p>This post may have moved or been unpublished.</p>
+		<p><a class="button" href={sitePath("/")}>Browse all posts</a></p>
+	</section>
+</Base>

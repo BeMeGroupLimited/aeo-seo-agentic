@@ -1,0 +1,898 @@
+/* Reader theme: shared structure, type and behaviour for every site.
+   The brand (colours, fonts, logo, header, footer) comes from the site profile
+   as the custom properties set inline in <head> (src/lib/theme.ts):
+   --c-bg --c-text --c-muted --c-surface --c-accent --c-on-accent
+   --font-body --font-heading --heading-weight --weight-strong
+   Design rules: docs/design.md. One column of reading text; the answer is the
+   first thing under the title; the accent is reserved for links, focus and
+   the call to action. No client-side JavaScript. */
+
+:root {
+	--weight-strong: 600;
+	--c-line: color-mix(in srgb, var(--c-text) 13%, var(--c-bg));
+	--measure: 42rem; /* about 70 characters of body text */
+	--wide: 72rem;
+	--gutter: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+	--radius: 1rem;
+	--s1: 0.25rem;
+	--s2: 0.5rem;
+	--s3: 0.75rem;
+	--s4: 1rem;
+	--s5: 1.5rem;
+	--s6: 2rem;
+	--s7: 3rem;
+	--s8: 4rem;
+	--s9: 6rem;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--c-bg);
+	color: var(--c-text);
+	font-family: var(--font-body);
+	font-size: 100%;
+	line-height: 1.6;
+	scroll-padding-block-start: var(--s5);
+}
+
+body {
+	margin: 0;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: break-word;
+}
+
+main {
+	flex: 1;
+	width: 100%;
+	max-width: calc(var(--measure) + 2 * var(--gutter));
+	margin-inline: auto;
+	padding: var(--s7) var(--gutter) var(--s9);
+}
+
+main:focus {
+	outline: none;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	text-wrap: balance;
+	margin: 0;
+}
+
+h1 {
+	font-size: clamp(2.125rem, 1.6rem + 2.4vw, 3.25rem);
+	line-height: 1.08;
+	letter-spacing: -0.025em;
+}
+
+h2 {
+	font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+}
+
+h3 {
+	font-size: 1.1875rem;
+	line-height: 1.35;
+	letter-spacing: -0.005em;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: inherit;
+	cursor: pointer;
+}
+
+summary {
+	cursor: pointer;
+}
+
+:focus-visible {
+	outline: 2px solid var(--c-accent);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.skip-link {
+	position: absolute;
+	inset-inline-start: var(--s4);
+	inset-block-start: -10rem;
+	z-index: 10;
+	padding: var(--s3) var(--s4);
+	background: var(--c-text);
+	color: var(--c-bg);
+	border-radius: 0.5rem;
+	font-weight: var(--weight-strong);
+	text-decoration: none;
+}
+
+.skip-link:focus {
+	inset-block-start: var(--s3);
+}
+
+/* Buttons. Pill shape only here: it is the shape client sites use for their
+   own calls to action, and nothing else on the page is a pill. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.75rem;
+	padding: 0.625rem 1.375rem;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: var(--c-accent);
+	color: var(--c-on-accent);
+	font-weight: var(--weight-strong);
+	font-size: 1rem;
+	line-height: 1.2;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.button--small {
+	min-height: 2.5rem;
+	padding-inline: 1.125rem;
+	font-size: 0.9375rem;
+}
+
+.button:active {
+	transform: scale(0.98);
+}
+
+@media (hover: hover) {
+	.button:hover {
+		background: color-mix(in srgb, var(--c-accent) 88%, var(--c-text));
+	}
+}
+
+/* Header: the client's own logo and links, so the blog reads as part of the
+   client site. */
+.site-header {
+	position: relative;
+	border-block-end: 1px solid var(--c-line);
+}
+
+.site-header__inner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s5);
+	max-width: calc(var(--wide) + 2 * var(--gutter));
+	min-height: 4rem;
+	margin-inline: auto;
+	padding-inline: var(--gutter);
+}
+
+.logo {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	text-decoration: none;
+}
+
+.logo img {
+	display: block;
+	height: 1.75rem;
+	width: auto;
+}
+
+.logo__text {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	font-size: 1.375rem;
+	letter-spacing: -0.02em;
+}
+
+.site-nav ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.site-nav--wide {
+	display: none;
+	align-items: center;
+	gap: var(--s5);
+}
+
+.site-nav--wide ul {
+	display: flex;
+	gap: var(--s1);
+}
+
+.site-nav a:not(.button) {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding-inline: var(--s3);
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	font-weight: 500;
+	text-decoration: none;
+	border-radius: 0.5rem;
+}
+
+@media (hover: hover) {
+	.site-nav a:not(.button):hover {
+		color: var(--c-text);
+	}
+}
+
+.site-nav--narrow summary {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding-inline: var(--s4);
+	border: 1px solid var(--c-line);
+	border-radius: 999px;
+	font-size: 0.9375rem;
+	font-weight: 500;
+	list-style: none;
+}
+
+.site-nav--narrow summary::-webkit-details-marker {
+	display: none;
+}
+
+.site-nav--narrow[open] summary {
+	background: var(--c-surface);
+}
+
+.site-nav--narrow nav {
+	position: absolute;
+	inset-inline: 0;
+	inset-block-start: 100%;
+	z-index: 5;
+	padding: var(--s3) var(--gutter) var(--s5);
+	background: var(--c-bg);
+	border-block-end: 1px solid var(--c-line);
+}
+
+.site-nav--narrow li a:not(.button) {
+	display: flex;
+	padding-inline: 0;
+	font-size: 1.0625rem;
+	color: var(--c-text);
+}
+
+.site-nav--narrow li + li {
+	border-block-start: 1px solid var(--c-line);
+}
+
+.site-nav--narrow li:has(.button) {
+	border: 0;
+	padding-block-start: var(--s4);
+}
+
+.site-nav--narrow .button {
+	width: 100%;
+}
+
+@media (min-width: 60rem) {
+	.site-nav--wide {
+		display: flex;
+	}
+
+	.site-nav--narrow {
+		display: none;
+	}
+}
+
+/* Post */
+.post__header {
+	display: grid;
+	gap: var(--s4);
+}
+
+.breadcrumb a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	margin-block: -0.75rem;
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+@media (hover: hover) {
+	.breadcrumb a:hover {
+		color: var(--c-text);
+	}
+}
+
+.post__meta {
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The direct answer: the one thing a reader came for, so it sits first, on
+   the surface colour, a size up from body text. */
+.answer {
+	margin-block: var(--s6) 0;
+	padding: var(--s5) var(--s5);
+	background: var(--c-surface);
+	border-radius: var(--radius);
+	font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+	line-height: 1.55;
+}
+
+.post > .prose,
+.post > .faq,
+.post > .sources,
+.post > .cta {
+	margin-block-start: var(--s8);
+}
+
+.post > .answer + .prose {
+	margin-block-start: var(--s7);
+}
+
+/* Body text */
+.prose {
+	font-size: 1.0625rem;
+	line-height: 1.7;
+}
+
+.prose > * + * {
+	margin-block-start: var(--s5);
+}
+
+.prose > h2 {
+	margin-block-start: var(--s8);
+}
+
+.prose > h3 {
+	margin-block-start: var(--s6);
+}
+
+.prose > h2 + *,
+.prose > h3 + * {
+	margin-block-start: var(--s3);
+}
+
+.prose :is(p, li, td, figcaption, dd, .stat__source) a,
+.faq a,
+.sources a,
+.index__empty a,
+.status-page p a:not(.button) {
+	text-decoration-line: underline;
+	text-decoration-color: var(--c-accent);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+	.prose :is(p, li, td, figcaption, dd, .stat__source) a:hover,
+	.faq a:hover,
+	.sources a:hover {
+		text-decoration-thickness: 3px;
+	}
+}
+
+.prose ul,
+.prose ol {
+	padding-inline-start: 1.25em;
+}
+
+.prose li + li {
+	margin-block-start: var(--s2);
+}
+
+.prose li::marker {
+	color: var(--c-muted);
+}
+
+/* Quotes keep the conventional start rule: it is how readers recognise a
+   quotation, not decoration. */
+.prose blockquote {
+	margin-inline: 0;
+	padding-inline-start: var(--s5);
+	border-inline-start: 2px solid var(--c-line);
+	color: var(--c-muted);
+}
+
+.prose strong {
+	font-weight: var(--weight-strong);
+}
+
+/* Tables: data and comparison */
+.table-scroll {
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
+	border-radius: 0.5rem;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Outside the scroller, so it stays put while a wide table scrolls. */
+.table-caption {
+	margin-block-end: var(--s3);
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+}
+
+.data-table {
+	margin-inline: 0;
+}
+
+th,
+td {
+	padding: var(--s3) var(--s4) var(--s3) 0;
+	text-align: start;
+	vertical-align: top;
+	border-block-end: 1px solid var(--c-line);
+	min-width: 7rem;
+}
+
+thead th {
+	font-weight: var(--weight-strong);
+	border-block-end-color: color-mix(in srgb, var(--c-text) 40%, var(--c-bg));
+}
+
+tbody th {
+	font-weight: var(--weight-strong);
+}
+
+.comparison {
+	margin-inline: 0;
+}
+
+.comparison thead th {
+	font-family: var(--font-heading);
+	font-size: 1.0625rem;
+}
+
+/* On narrow screens the table scrolls; the feature column stays in view. */
+.comparison :is(tbody th, thead td) {
+	position: sticky;
+	inset-inline-start: 0;
+	background: var(--c-bg);
+	box-shadow: inset -1px 0 var(--c-line);
+}
+
+.comparison__verdict {
+	margin-block-start: var(--s4);
+}
+
+/* Callout: key takeaways or a note. Outlined, so the filled answer panel
+   stays the one focal block on the page. */
+.callout {
+	padding: var(--s5);
+	border: 1px solid var(--c-line);
+	border-radius: var(--radius);
+}
+
+.callout__title {
+	font-weight: var(--weight-strong);
+	margin-block-end: var(--s2);
+}
+
+.callout ul {
+	margin: 0;
+}
+
+.callout p + ul {
+	margin-block-start: var(--s3);
+}
+
+/* Steps (howto) and ranked picks (best): a numbered column beside the text,
+   because the order is the content. */
+.steps__list,
+.ranking__list,
+.prose .steps__list,
+.prose .ranking__list,
+.prose .stats {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: var(--s6);
+}
+
+.steps > h2 + .steps__list,
+.ranking > h2 + .ranking__list {
+	margin-block-start: var(--s5);
+}
+
+.step,
+.pick {
+	display: grid;
+	grid-template-columns: 2.25rem minmax(0, 1fr);
+	gap: var(--s4);
+	margin: 0;
+}
+
+.prose .step + .step,
+.prose .pick + .pick {
+	margin-block-start: 0;
+}
+
+.step__number {
+	display: grid;
+	place-items: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 50%;
+	background: var(--c-surface);
+	font-weight: var(--weight-strong);
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+.step__name,
+.pick__name {
+	font-size: 1.1875rem;
+	line-height: 1.35;
+	margin-block: 0.25rem var(--s2);
+}
+
+.pick__rank {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	font-size: 2rem;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.pick__name a {
+	text-decoration-line: underline;
+	text-decoration-color: var(--c-accent);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.2em;
+}
+
+.pick__best-for {
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	margin-block-end: var(--s2);
+}
+
+/* Definition (glossary) */
+.definition {
+	margin: 0;
+	padding: var(--s5);
+	border: 1px solid var(--c-line);
+	border-radius: var(--radius);
+}
+
+.definition__term {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	font-size: 1.375rem;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+}
+
+.definition__term dfn {
+	font-style: normal;
+}
+
+.definition dd {
+	margin: var(--s2) 0 0;
+}
+
+.definition__aliases {
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+}
+
+/* Stats: the figure first, then what it measures, then where it comes from. */
+.stats {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: var(--s4);
+}
+
+.prose .stats > li + li {
+	margin-block-start: 0;
+}
+
+.stat {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s2);
+	padding: var(--s5);
+	background: var(--c-surface);
+	border-radius: var(--radius);
+}
+
+.stat__value {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	font-size: 2.25rem;
+	line-height: 1.05;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+
+.stat__label {
+	line-height: 1.45;
+}
+
+.stat__source {
+	margin-block-start: auto;
+	padding-block-start: var(--s2);
+	color: var(--c-muted);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+/* FAQ */
+.faq h2 + .faq__item {
+	margin-block-start: var(--s5);
+}
+
+.faq__item + .faq__item {
+	margin-block-start: var(--s5);
+	padding-block-start: var(--s5);
+	border-block-start: 1px solid var(--c-line);
+}
+
+.faq__item h3 {
+	margin-block-end: var(--s2);
+}
+
+/* Sources */
+.sources h2 {
+	font-size: 1.125rem;
+	letter-spacing: 0;
+}
+
+.sources ol {
+	margin: var(--s3) 0 0;
+	padding-inline-start: 1.25em;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+}
+
+.sources li + li {
+	margin-block-start: var(--s2);
+}
+
+.sources li::marker {
+	color: var(--c-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.sources__publisher {
+	color: var(--c-muted);
+}
+
+.sources__publisher::before {
+	content: ", ";
+}
+
+/* Call to action: inverted, the strongest contrast on the page, because it is
+   the one action the post asks for. */
+.cta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s5);
+	padding: var(--s6);
+	background: var(--c-text);
+	color: var(--c-bg);
+	border-radius: calc(var(--radius) + 0.5rem);
+}
+
+.cta__copy {
+	flex: 1 1 18rem;
+	display: grid;
+	gap: var(--s2);
+}
+
+.cta__title {
+	font-family: var(--font-heading);
+	font-weight: var(--heading-weight);
+	font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+
+.cta--compact {
+	padding: var(--s5);
+	border-radius: var(--radius);
+}
+
+.cta--compact .cta__title {
+	font-size: 1.1875rem;
+}
+
+.cta .button:focus-visible {
+	outline-color: var(--c-bg);
+}
+
+/* Blog index */
+.index__header {
+	display: grid;
+	gap: var(--s3);
+	padding-block-end: var(--s6);
+	border-block-end: 1px solid var(--c-line);
+}
+
+.index__description {
+	color: var(--c-muted);
+	font-size: 1.1875rem;
+	line-height: 1.5;
+}
+
+.post-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.post-card {
+	display: grid;
+	gap: var(--s2);
+	padding-block: var(--s6);
+	border-block-end: 1px solid var(--c-line);
+}
+
+.post-card__title {
+	font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+	line-height: 1.25;
+}
+
+.post-card__title a {
+	text-decoration: none;
+}
+
+/* The whole card is the link target for pointer users; the title link stays
+   the only focusable element. */
+.post-card {
+	position: relative;
+}
+
+.post-card__title a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+@media (hover: hover) {
+	.post-card:hover .post-card__title a {
+		text-decoration-line: underline;
+		text-decoration-color: var(--c-accent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.2em;
+	}
+}
+
+.post-card__answer {
+	color: var(--c-muted);
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+}
+
+.post-card__meta,
+.index__empty {
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.index__empty {
+	padding-block: var(--s7);
+}
+
+/* 404 and 500 */
+.status-page {
+	display: grid;
+	gap: var(--s4);
+	padding-block: var(--s7);
+}
+
+.status-page p {
+	color: var(--c-muted);
+	font-size: 1.125rem;
+}
+
+.status-page p:has(.button) {
+	margin-block-start: var(--s3);
+}
+
+/* Footer: the client's own footer links. */
+.site-footer {
+	border-block-start: 1px solid var(--c-line);
+	background: var(--c-surface);
+}
+
+.site-footer__inner {
+	display: grid;
+	gap: var(--s7);
+	max-width: calc(var(--wide) + 2 * var(--gutter));
+	margin-inline: auto;
+	padding: var(--s8) var(--gutter) var(--s6);
+}
+
+.footer-groups {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+	gap: var(--s6) var(--s5);
+}
+
+.footer-group__heading {
+	font-family: var(--font-body);
+	font-size: 0.875rem;
+	font-weight: var(--weight-strong);
+	letter-spacing: 0;
+	line-height: 1.4;
+}
+
+.footer-group ul {
+	list-style: none;
+	margin: var(--s2) 0 0;
+	padding: 0;
+}
+
+.footer-group a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	color: var(--c-muted);
+	font-size: 0.9375rem;
+	text-decoration: none;
+}
+
+@media (hover: hover) {
+	.footer-group a:hover {
+		color: var(--c-text);
+		text-decoration: underline;
+		text-decoration-color: var(--c-accent);
+		text-underline-offset: 0.2em;
+	}
+}
+
+.footer-legal {
+	color: var(--c-muted);
+	font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.button:active {
+		transform: none;
+	}
+}
+
+@media print {
+	.site-header,
+	.site-footer,
+	.cta {
+		display: none;
+	}
+}

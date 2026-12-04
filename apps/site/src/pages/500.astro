@@ -1,0 +1,15 @@
+---
+// Shown when a page fails to render (for example the store's database is
+// unreachable). Uses the env profile only, so it cannot fail the same way.
+import Base from "../layouts/Base.astro";
+import { getSiteProfile } from "../lib/profile";
+
+const profile = await getSiteProfile();
+---
+
+<Base profile={profile} title="Something went wrong" robots="noindex, follow">
+	<section class="status-page">
+		<h1>This page could not load</h1>
+		<p>Please try again in a minute.</p>
+	</section>
+</Base>
