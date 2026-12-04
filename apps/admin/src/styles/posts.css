@@ -105,6 +105,16 @@
 	font-weight: var(--weight-medium);
 }
 
+.check-pass {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.check-score {
+	color: var(--color-text-secondary);
+}
+
 .check-reasons {
 	display: grid;
 	gap: var(--space-2);
@@ -172,6 +182,11 @@
 .post-editor {
 	display: grid;
 	gap: var(--space-6);
+}
+
+/* A step is its name over its text; steps sit further apart than the two fields of one step. */
+.list-field-items:has(> .step-field) {
+	gap: var(--space-4);
 }
 
 .editor-section {

@@ -1,5 +1,5 @@
 import { AUDITED_TRANSITIONS, canTransition, type Post, type PostState } from "@aeo/contracts";
-import { and, desc, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { EngineError, IllegalTransitionError, NotFoundError } from "../../errors.ts";
 import type { Executor } from "../client.ts";
 import { auditLog, posts } from "../schema.ts";
@@ -129,6 +129,25 @@ export function postsRepo(ex: Executor, siteId: string) {
 				.orderBy(desc(posts.publishedAt))
 				.limit(limit);
 			return rows.map(toPost);
+		},
+
+		/**
+		 * Claim an unfinished post (candidate, approved or briefed) for one writer run. Atomic: it succeeds
+		 * only when no other writer run that is still queued or running holds it, so two writes started
+		 * together never brief or draft the same post. Returns the post, or null when another run has it.
+		 */
+		async claimForWriter(id: string, runId: string): Promise<PostRecord | null> {
+			const rows = await ex.execute(sql`
+				update posts set content = jsonb_set(content, '{writerRun}', to_jsonb(${runId}::text)), updated_at = now()
+				where site_id = ${siteId} and id = ${id} and state in ('candidate', 'approved', 'briefed')
+				and (
+					content->>'writerRun' is null or content->>'writerRun' = ${runId}
+					or not exists (select 1 from runs r where r.site_id = ${siteId} and r.id::text = posts.content->>'writerRun' and r.status in ('queued', 'running'))
+				)
+				returning id`);
+			if (rows.rows.length === 0) return null;
+			const [row] = await ex.select().from(posts).where(mine(id));
+			return row ? toPost(row) : null;
 		},
 
 		/** Edit content without changing state (e.g. an operator fixing a held post). */

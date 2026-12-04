@@ -2,6 +2,7 @@
 //
 //   operator                       create the local operator once, print sign-in help
 //   code                           print the operator's current TOTP code (local only)
+//   otpauth                        print the operator's otpauth URI again, to re-add it to an authenticator app (secret)
 //   admin                          run a second API on 127.0.0.1:18301 with one-click dev login
 //   status                         sites, their store status and URLs
 //   provision <site> [--port N]    give a site its EmDash: database + role, container,
@@ -392,8 +393,10 @@ export async function provision(ref: string, opts: { port?: number } = {}) {
 		await e.secrets.forSite(site.id).put(EMDASH_TOKEN_SECRET, token);
 
 		const baseUrl = `http://engine-edge:8001/s/${slug}`;
-		if (site.profile.store.baseUrl !== baseUrl) {
-			await e.sites.update(site.id, { store: { kind: "emdash", baseUrl } }, "system:provision");
+		// The admin's "View on site" opens the stand-in, which plays the client's domain locally.
+		const viewBaseUrl = `http://${HOST}:${entry.port}`;
+		if (site.profile.store.baseUrl !== baseUrl || site.profile.store.viewBaseUrl !== viewBaseUrl) {
+			await e.sites.update(site.id, { store: { kind: "emdash", baseUrl, viewBaseUrl } }, "system:provision");
 		}
 		await e.db.forSite(site.id).audit.write({ action: "site.store-provisioned", actor: "system:provision", subjectType: "site", subjectId: site.id, detail: { baseUrl, clientPort: entry.port } });
 
@@ -417,7 +420,7 @@ export async function deprovision(ref: string, opts: { purge?: boolean } = {}) {
 		await render(e.db, e.env);
 		compose(["up", "-d", "--wait", "client-proxy"]);
 		await e.secrets.forSite(site.id).delete(EMDASH_TOKEN_SECRET);
-		if (site.profile.store.baseUrl) await e.sites.update(site.id, { store: { kind: "emdash", baseUrl: null } }, "system:provision");
+		if (site.profile.store.baseUrl) await e.sites.update(site.id, { store: { kind: "emdash", baseUrl: null, viewBaseUrl: null } }, "system:provision");
 		const role = entry?.dbRole ?? `site_${site.slug.replace(/-/g, "_")}`;
 		if (opts.purge) {
 			const admin = new pg.Client({ connectionString: pgUrl(e.env, "postgres") });
@@ -585,6 +588,17 @@ async function operator() {
 	}
 }
 
+/** Print the operator's otpauth URI again (it is a secret: local terminal only, never paste it anywhere). */
+async function otpauth() {
+	const e = await engine();
+	try {
+		const email = (e.env.MVP_OPERATOR_EMAIL || "operator@kdi.local").toLowerCase();
+		console.log(await createAuth({ db: e.db, envelope: e.envelope, clock: systemClock }).otpauthUri(email));
+	} finally {
+		await e.close();
+	}
+}
+
 async function code() {
 	const e = await engine();
 	try {
@@ -628,6 +642,12 @@ async function status() {
 /** A second API on the host, bound to 127.0.0.1 so one-click dev login is allowed (never in production). */
 function admin() {
 	const env = readEnv();
+	// The host API serves the built admin (apps/admin/dist); build it once if this checkout has none.
+	if (!existsSync(path.join(REPO_DIR, "apps/admin/dist/index.html"))) {
+		console.log("[admin] building the admin UI once (apps/admin/dist) ...");
+		const built = spawnSync("pnpm", ["--filter", "admin", "build"], { cwd: REPO_DIR, stdio: "inherit" });
+		if (built.status !== 0) throw new Error("building the admin UI failed");
+	}
 	const child = spawn("node", [path.join(REPO_DIR, "apps/engine/src/main.ts"), "api"], {
 		cwd: path.join(REPO_DIR, "apps/engine"),
 		stdio: "inherit",
@@ -667,6 +687,8 @@ if (isMain) {
 				return operator();
 			case "code":
 				return code();
+			case "otpauth":
+				return otpauth();
 			case "admin":
 				return admin();
 			case "status":
@@ -686,7 +708,7 @@ if (isMain) {
 				}
 			}
 			default:
-				throw new Error("usage: mvp.ts operator|code|admin|status|provision|deprovision|seed-beme|render");
+				throw new Error("usage: mvp.ts operator|code|otpauth|admin|status|provision|deprovision|seed-beme|render");
 		}
 	};
 	run().catch((err) => {

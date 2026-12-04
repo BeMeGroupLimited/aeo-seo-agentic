@@ -12,6 +12,7 @@ export const keys = {
 	keywordsAll: (siteId: string) => ["sites", siteId, "keywords"] as const,
 	spend: (siteId: string) => ["sites", siteId, "spend"] as const,
 	runs: (siteId: string) => ["sites", siteId, "runs"] as const,
+	run: (siteId: string, runId: string) => ["sites", siteId, "run", runId] as const,
 	jobs: (siteId: string) => ["sites", siteId, "jobs"] as const,
 	posts: (siteId: string) => ["sites", siteId, "posts"] as const,
 	post: (siteId: string, postId: string) => ["sites", siteId, "posts", postId] as const,
@@ -92,8 +93,17 @@ export const usePosts = (siteId: string | undefined) =>
 
 export const usePost = (siteId: string, postId: string) => useQuery({ queryKey: keys.post(siteId, postId), queryFn: () => api.post(siteId, postId), staleTime: 15_000 });
 
+/** While onboarding is under way (started, no brand pack yet, nothing failed), refresh every 5 s so each step shows as it finishes. */
+const onboardingBusy = (s: Awaited<ReturnType<typeof api.knowledgeStatus>> | undefined) =>
+	Boolean(s && !s.brandPack && s.lastCrawl && ![s.lastCrawl, s.lastCodeRead, s.lastBrandPack].some((r) => r && (r.status === "failed" || r.status === "refused")));
+
 export const useKnowledgeStatus = (siteId: string) =>
-	useQuery({ queryKey: keys.knowledgeStatus(siteId), queryFn: () => api.knowledgeStatus(siteId), staleTime: 15_000 });
+	useQuery({
+		queryKey: keys.knowledgeStatus(siteId),
+		queryFn: () => api.knowledgeStatus(siteId),
+		staleTime: 15_000,
+		refetchInterval: (q) => (onboardingBusy(q.state.data) ? 5_000 : false),
+	});
 
 export const useBrandPack = (siteId: string) => useQuery({ queryKey: keys.brandPack(siteId), queryFn: () => api.brandPack(siteId), staleTime: 30_000 });
 
@@ -102,3 +112,14 @@ export const useStoreStatus = (siteId: string) => useQuery({ queryKey: keys.stor
 export const useSecrets = (siteId: string) => useQuery({ queryKey: keys.secrets(siteId), queryFn: () => api.secrets(siteId), staleTime: 30_000 });
 
 export const useJobs = (siteId: string) => useQuery({ queryKey: keys.jobs(siteId), queryFn: () => api.jobs(siteId), staleTime: 5 * 60_000 });
+
+/**
+ * How often a list of runs refreshes: every 3 s while one is queued or running, or just finished
+ * (a write queues its check-and-publish right after), else every 30 s. Watching a write in Activity
+ * then shows each step as it happens.
+ */
+export function runsRefetchInterval(runs: readonly { status: string; finishedAt: string | null }[] | undefined): number {
+	const now = Date.now();
+	const live = (runs ?? []).some((r) => r.status === "queued" || r.status === "running" || (r.finishedAt !== null && now - Date.parse(r.finishedAt) < 20_000));
+	return live ? 3_000 : 30_000;
+}

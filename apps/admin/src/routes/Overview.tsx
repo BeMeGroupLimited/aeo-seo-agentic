@@ -14,8 +14,8 @@ import { Link } from "react-router";
 import { Icon } from "../components/Icon.tsx";
 import { notify } from "../components/Toaster.tsx";
 import { api, ApiRequestError } from "../lib/api.ts";
-import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatus } from "../lib/format.ts";
-import { keys, useCurrentSite, useKeywordCounts, useKnowledgeStatus, usePosts, useStoreStatus } from "../lib/queries.ts";
+import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatus, viewUrl } from "../lib/format.ts";
+import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKnowledgeStatus, usePosts, useStoreStatus } from "../lib/queries.ts";
 import { runErrorText } from "../lib/words.ts";
 import { CopyLine } from "../components/CopyLine.tsx";
 import { useDocumentTitle } from "../lib/title.ts";
@@ -52,7 +52,7 @@ function OverviewScreen({ site }: { site: Site }) {
 				<div>
 					<h1 className="page-title">{site.profile.name}</h1>
 					<p className="page-subtitle overview-sub">
-						<a href={`https://${site.profile.domain}${site.profile.path}`} target="_blank" rel="noreferrer noopener">
+						<a href={viewUrl(site, `https://${site.profile.domain}${site.profile.path}`)} target="_blank" rel="noreferrer noopener">
 							{site.profile.domain}
 							{site.profile.path}
 						</a>
@@ -476,8 +476,8 @@ function RecentRuns({ site }: { site: Site }) {
 	const q = useQuery({
 		queryKey: keys.runs(site.id),
 		queryFn: () => api.runs(site.id, 20),
-		staleTime: 10_000,
-		refetchInterval: 30_000,
+		staleTime: 2_000,
+		refetchInterval: (query) => runsRefetchInterval(query.state.data?.runs),
 		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),
 	});
 	return (

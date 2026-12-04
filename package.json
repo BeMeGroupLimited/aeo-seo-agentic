@@ -32,6 +32,7 @@
     "mvp:status": "sh infra/mvp/scripts/status.sh",
     "mvp:seed-beme": "sh infra/mvp/scripts/provision.sh seed-beme",
     "mvp:code": "sh infra/mvp/scripts/provision.sh code",
+    "mvp:otpauth": "sh infra/mvp/scripts/provision.sh otpauth",
     "mvp:admin": "sh infra/mvp/scripts/provision.sh admin",
     "site:provision": "sh infra/mvp/scripts/provision.sh provision",
     "site:deprovision": "sh infra/mvp/scripts/provision.sh deprovision",

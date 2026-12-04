@@ -11,7 +11,7 @@ import { Choice } from "../components/Form.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 import { api } from "../lib/api.ts";
 import { ago, fullDate, jobLabel, money, runStatus } from "../lib/format.ts";
-import { keys, useCurrentSite, useJobs, usePosts } from "../lib/queries.ts";
+import { keys, runsRefetchInterval, useCurrentSite, useJobs, usePosts } from "../lib/queries.ts";
 import { useDocumentTitle } from "../lib/title.ts";
 import { actorWord, auditWords, duration, runErrorText, TRIGGER_WORD } from "../lib/words.ts";
 import "../styles/activity.css";
@@ -92,8 +92,8 @@ function Runs({ site, job, status, onClear }: { site: Site; job: string; status:
 		queryFn: ({ pageParam }) => api.runsPage(site.id, { limit: PAGE, job: job || undefined, before: pageParam || undefined }),
 		initialPageParam: "",
 		getNextPageParam: (last) => (last.runs.length === PAGE ? last.runs[last.runs.length - 1]!.createdAt : undefined),
-		staleTime: 10_000,
-		refetchInterval: 30_000,
+		staleTime: 2_000,
+		refetchInterval: (query) => runsRefetchInterval(query.state.data?.pages[0]?.runs),
 	});
 	const runs = (q.data?.pages.flatMap((p) => p.runs) ?? []).filter((r) => !status || r.status === status);
 
