@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { startOfMonthInZone, type Clock } from "../clock.ts";
 import type { Database } from "../db/scoped.ts";
 import { BudgetExceededError, ModelOutputInvalidError, ModelRefusalError, SecretInPromptError } from "../errors.ts";
@@ -30,6 +30,13 @@ export interface ModelCall<S extends z.ZodType | undefined> {
 	schema?: S;
 	tools?: ToolDefinition[];
 	maxTokens?: number;
+	/**
+	 * Constrain decoding to the schema (structured outputs; default true).
+	 * Set false for schemas too large for the API's grammar compiler (the
+	 * writer's draft with every block type): the JSON Schema then goes into the
+	 * system prompt and the reply is validated and retried the same way.
+	 */
+	constrained?: boolean;
 }
 
 export interface ModelResult<T> {
@@ -90,6 +97,10 @@ export function createModelRouter(deps: { db: Database; port: ModelPort; clock: 
 		const total: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, webSearches: 0 };
 		let totalMicros = 0;
 		let messages = req.messages;
+		const system =
+			req.schema && req.constrained === false
+				? `${req.system}\n\nReply with one JSON object only (no prose, no code fences) that matches this JSON Schema:\n${JSON.stringify(z.toJSONSchema(req.schema, { io: "input", unrepresentable: "any" }))}`
+				: req.system;
 		let lastIssues: unknown = null;
 
 		for (let attempt = 1; attempt <= 2; attempt++) {
@@ -98,11 +109,11 @@ export function createModelRouter(deps: { db: Database; port: ModelPort; clock: 
 				model,
 				agent: req.agent,
 				siteId: req.siteId,
-				system: req.system,
+				system,
 				messages,
 				tools: req.tools,
 				maxTokens: req.maxTokens ?? config.defaultMaxTokens ?? 16_000,
-				schema: req.schema,
+				schema: req.constrained === false ? undefined : req.schema,
 				effort: config.effort?.[req.agent],
 			});
 			const priced = MODEL_PRICES[res.model] ? res.model : model;

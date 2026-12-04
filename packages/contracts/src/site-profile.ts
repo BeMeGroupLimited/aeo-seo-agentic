@@ -25,32 +25,125 @@ export const NavLinkSchema = z.object({
 });
 export type NavLink = z.infer<typeof NavLinkSchema>;
 
+/**
+ * A path on the client domain ("/fonts/a.woff2") or an https URL. No quotes,
+ * spaces or brackets, so it can never break out of a CSS url().
+ */
+const assetUrl = z
+	.string()
+	.max(500)
+	.refine(
+		(value) => /^\/(?!\/)[^\s"'()\\<>]*$/.test(value) || /^https:\/\/[^\s"'()\\<>]+$/.test(value),
+		"must be a root-relative path (/fonts/a.woff2) or an https URL, with no quotes, spaces or brackets",
+	);
+
+/** A link target in the reader theme: a client-domain path, an #anchor, an https URL or mailto:. */
+export const ThemeHrefSchema = z
+	.string()
+	.max(500)
+	.refine(
+		(value) => /^\/(?!\/)[^\s"<>]*$/.test(value) || /^#[A-Za-z0-9_-]+$/.test(value) || /^https:\/\/[^\s"<>]+$/.test(value) || /^mailto:[^\s"<>]+$/.test(value),
+		"must be a root-relative path, an https URL or a mailto: link",
+	);
+
+/** A font family name ("Inter") or a CSS generic family; letters, digits, spaces, _ and - only. */
+const fontFamily = z
+	.string()
+	.trim()
+	.min(1)
+	.max(64)
+	.regex(/^[A-Za-z0-9 _-]+$/, "must be a plain family name such as Inter");
+
+export const FontFaceSchema = z.object({
+	family: fontFamily,
+	url: assetUrl,
+	weight: z.union([z.int().min(100).max(900), z.string().regex(/^[1-9]00 [1-9]00$/)]).default(400),
+	style: z.enum(["normal", "italic"]).default("normal"),
+});
+
+/**
+ * The reader theme (apps/site/THEME.md). The engine serves it to each site
+ * container as `SITE_PROFILE_JSON` (see `toReaderProfile` in site-theme.ts).
+ * The first five fields predate THEME.md; the rest use THEME.md's names.
+ */
 export const ThemeSchema = z.object({
+	/** Logo image, absolute URL. `logo.src` (THEME.md) takes precedence. */
 	logoUrl: z.url().nullable().default(null),
 	colours: z
 		.object({
 			primary: colour.default("#111111"),
+			/** Links' underline, focus ring and buttons; never used for text. */
 			accent: colour.default("#3355ff"),
 			background: colour.default("#ffffff"),
+			/** Body text and headings. */
 			text: colour.default("#111111"),
+			/** Secondary text: dates, captions, nav links. */
+			muted: colour.default("#5f6368"),
+			/** The answer panel, stats and footer. */
+			surface: colour.default("#f5f5f7"),
 		})
 		.prefault({}),
 	fonts: z
 		.object({
 			heading: z.string().min(1).max(120).default("system-ui"),
 			body: z.string().min(1).max(120).default("system-ui"),
+			/** Weight for headings; one the heading font ships. */
+			headingWeight: z.int().min(100).max(900).multipleOf(100).default(600),
+			/** A stylesheet with @font-face rules (for example Google Fonts). */
+			cssUrl: assetUrl.nullable().default(null),
+			/** Font files to declare with @font-face, when there is no stylesheet. */
+			faces: z.array(FontFaceSchema).max(12).default([]),
 		})
 		.prefault({}),
 	headerLinks: z.array(NavLinkSchema).max(12).default([]),
 	footerLinks: z.array(NavLinkSchema).max(24).default([]),
+	/** The wordmark: alt text of the logo image, or shown as text without one. Default: the site name. */
+	logo: z
+		.object({
+			text: z.string().trim().min(1).max(40).optional(),
+			src: assetUrl.optional(),
+			width: z.int().min(1).max(4000).optional(),
+			height: z.int().min(1).max(4000).optional(),
+		})
+		.nullable()
+		.default(null),
+	/** Legal name for the copyright line and JSON-LD publisher. Default: the site name. */
+	legalName: z.string().trim().min(1).max(100).nullable().default(null),
+	blog: z
+		.object({
+			title: z.string().trim().min(1).max(60).default("Blog"),
+			description: z.string().trim().min(1).max(200).nullable().default(null),
+		})
+		.prefault({}),
+	/** A header button: the id of one of the site's calls to action. */
+	headerCta: z.string().nullable().default(null),
+	/** Footer link groups (THEME.md `footer`). When empty, `footerLinks` form one group. */
+	footerGroups: z
+		.array(
+			z.object({
+				heading: z.string().trim().min(1).max(40).optional(),
+				links: z.array(z.object({ label: z.string().trim().min(1).max(60), href: ThemeHrefSchema })).min(1).max(12),
+			}),
+		)
+		.max(6)
+		.default([]),
 });
 export type Theme = z.infer<typeof ThemeSchema>;
 
 export const CTA_PLACEMENTS = ["top", "inline", "end", "sidebar"] as const;
 export const CallToActionSchema = z.object({
+	/** Stable id posts reference (draft `cta`, block `cta`). Default: derived from the label. */
+	id: z
+		.string()
+		.regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "must be a lowercase slug such as signup")
+		.optional(),
 	label: z.string().min(1).max(80),
 	url: z.url(),
 	placement: z.enum(CTA_PLACEMENTS),
+	/** Heading of the call-to-action panel at the end of a post. */
+	title: z.string().trim().min(1).max(90).optional(),
+	/** One sentence under the heading. */
+	text: z.string().trim().min(1).max(200).optional(),
 });
 export type CallToAction = z.infer<typeof CallToActionSchema>;
 

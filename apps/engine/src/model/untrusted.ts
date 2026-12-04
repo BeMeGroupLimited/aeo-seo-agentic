@@ -14,7 +14,7 @@ export function untrusted(source: string, text: string): string {
 	const id = randomBytes(6).toString("hex");
 	const safeSource = source.replace(/[^\w.:/ -]/g, "").slice(0, 200);
 	const body = text.replace(/<\/?untrusted_data[^>]*>/gi, "[removed tag]");
-	return `<untrusted_data id="${id}" source="${safeSource}">\n${body}\n</untrusted_data id="${id}">`;
+	return `<untrusted_data nonce="${id}" source="${safeSource}">\n${body}\n</untrusted_data nonce="${id}">`;
 }
 
 /** Patterns that look like credentials. The router refuses a prompt that contains one. */

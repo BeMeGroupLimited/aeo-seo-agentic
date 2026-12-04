@@ -14,6 +14,7 @@ import { createDatabase } from "./db/scoped.ts";
 import { createEngine } from "./engine.ts";
 import { createBullQueue, startBullWorker } from "./jobs/bullmq.ts";
 import { createAnthropicPort } from "./model/anthropic.ts";
+import { createFixtureModelPort } from "./model/fixture.ts";
 import type { ModelPort } from "./model/port.ts";
 import { moduleJobs } from "./modules.ts";
 import { createEnvelope, parseKeyring } from "./secrets/envelope.ts";
@@ -43,7 +44,9 @@ const connection = () => new Redis(config.REDIS_URL, { maxRetriesPerRequest: nul
 const noModel: ModelPort = {
 	complete: () => Promise.reject(new Error("model calls run in the worker, not the API")),
 };
-const modelPort = mode === "worker" ? createAnthropicPort({ apiKey: config.ANTHROPIC_API_KEY }) : noModel;
+const modelPort =
+	mode !== "worker" ? noModel : config.MODEL_PORT === "fixture" ? createFixtureModelPort() : createAnthropicPort({ apiKey: config.ANTHROPIC_API_KEY });
+if (mode === "worker" && config.MODEL_PORT === "fixture") log("warning: MODEL_PORT=fixture: model calls get deterministic test replies, not Claude");
 
 const engine = createEngine({
 	db,
@@ -58,6 +61,7 @@ const engine = createEngine({
 	cookieSecure: config.COOKIE_SECURE === "auto" ? "auto" : config.COOKIE_SECURE === "true",
 	trustProxy: config.TRUST_PROXY === "1",
 	auth: { sessionTtlMs: config.SESSION_TTL_HOURS * 3600_000 },
+	internalKey: config.ENGINE_INTERNAL_KEY ?? null,
 	log,
 });
 
@@ -69,7 +73,7 @@ if (mode === "api") {
 	);
 	shutdown.push(() => new Promise((resolve) => server.close(resolve)));
 } else {
-	if (!config.ANTHROPIC_API_KEY) log("warning: ANTHROPIC_API_KEY is not set; model calls will fail");
+	if (!config.ANTHROPIC_API_KEY && config.MODEL_PORT === "anthropic") log("warning: ANTHROPIC_API_KEY is not set; model calls will fail");
 	const worker = startBullWorker({ connection: connection(), runner: engine.runner, db, clock: systemClock, concurrency: config.WORKER_CONCURRENCY, log });
 	const syncAll = async () => {
 		for (const site of await db.sites.list()) await engine.queue.syncSchedules(site);

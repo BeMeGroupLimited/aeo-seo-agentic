@@ -112,8 +112,11 @@ export const approvalBacklog: Backlog = {
 		const template = (DRAFT_TEMPLATES as readonly string[]).includes(kw.template ?? "") ? (kw.template as DraftTemplate) : "answer";
 		return { keywordId: kw.id, query: kw.question, template };
 	},
-	// nextFromBacklog already marks the keyword used when it is taken.
-	async markUsed() {},
+	// nextFromBacklog already marks the keyword used when it is taken; a keyword
+	// written by id (write with keywordId) leaves the backlog here.
+	async markUsed(scope, keywordId) {
+		await scope.keywords.markTaken(keywordId, `write-by-id-${keywordId}`, new Date());
+	},
 };
 
 function shingles(text: string, n = 3): Set<string> {
