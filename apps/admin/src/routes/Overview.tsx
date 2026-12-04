@@ -1,6 +1,8 @@
 /**
  * Overview of one site. Its job: show the one next thing to do, then whether
- * money and runs are healthy. Header: name, domain, Live/Paused, Run job.
+ * today, money and runs are healthy. Header: name, domain and blog status,
+ * Live/Paused, Run job. A new site shows its onboarding (crawl, code read,
+ * brand pack) until the brand pack is approved.
  */
 import { Menu } from "@base-ui/react/menu";
 import { Toggle } from "@base-ui/react/toggle";
@@ -13,7 +15,9 @@ import { Icon } from "../components/Icon.tsx";
 import { notify } from "../components/Toaster.tsx";
 import { api, ApiRequestError } from "../lib/api.ts";
 import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatus } from "../lib/format.ts";
-import { keys, useCurrentSite, useKeywordCounts } from "../lib/queries.ts";
+import { keys, useCurrentSite, useKeywordCounts, useKnowledgeStatus, usePosts, useStoreStatus } from "../lib/queries.ts";
+import { runErrorText } from "../lib/words.ts";
+import { CopyLine } from "../components/CopyLine.tsx";
 import { useDocumentTitle } from "../lib/title.ts";
 
 /** Jobs an operator may start by hand with no input, in menu order. */
@@ -47,11 +51,12 @@ function OverviewScreen({ site }: { site: Site }) {
 			<header className="page-header">
 				<div>
 					<h1 className="page-title">{site.profile.name}</h1>
-					<p className="page-subtitle">
+					<p className="page-subtitle overview-sub">
 						<a href={`https://${site.profile.domain}${site.profile.path}`} target="_blank" rel="noreferrer noopener">
 							{site.profile.domain}
 							{site.profile.path}
 						</a>
+						<BlogWord site={site} />
 					</p>
 				</div>
 				<div className="page-actions">
@@ -62,10 +67,16 @@ function OverviewScreen({ site }: { site: Site }) {
 
 			{blockers ? <Blockers site={site} blockers={blockers} onDismiss={() => setBlockers(null)} /> : null}
 
+			<BlogNotice site={site} />
+			<Onboarding site={site} />
+
 			<NextAction site={site} />
 
 			<div className="overview-grid">
-				<SpendBlock site={site} />
+				<div className="overview-left">
+					<Today site={site} />
+					<SpendBlock site={site} />
+				</div>
 				<RecentRuns site={site} />
 			</div>
 		</div>
@@ -215,16 +226,36 @@ function RunJobMenu({ site }: { site: Site }) {
 
 function NextAction({ site }: { site: Site }) {
 	const counts = useKeywordCounts(site.id);
+	const posts = usePosts(site.id);
+	const status = useKnowledgeStatus(site.id);
 	const qc = useQueryClient();
-	if (!counts) return <div className="next" aria-busy="true"><span className="skeleton next-skeleton" /></div>;
-	const n = counts.new;
-	return (
-		<section className="next" aria-label="Next step">
-			<div className="next-figure">
-				<span className="figure tabular">{n}</span>
-				<span className="next-label">{plural(n, "keyword to review", "keywords to review")}</span>
-			</div>
-			{n > 0 ? (
+	if (!counts || posts.isPending) return <div className="next" aria-busy="true"><span className="skeleton next-skeleton" /></div>;
+	const held = posts.data?.posts.filter((p) => p.state === "held").length ?? 0;
+	const pack = status.data?.brandPack;
+	let figure: number;
+	let label: string;
+	let action: React.ReactNode;
+	if (pack === "draft") {
+		figure = 1;
+		label = "brand pack to approve";
+		action = (
+			<Link className="btn btn-primary" to={`/sites/${site.slug}/knowledge/brand-pack`}>
+				Review brand pack
+			</Link>
+		);
+	} else if (held > 0) {
+		figure = held;
+		label = plural(held, "post held by a check", "posts held by a check");
+		action = (
+			<Link className="btn btn-primary" to={`/sites/${site.slug}/posts`}>
+				Review held posts
+			</Link>
+		);
+	} else {
+		figure = counts.new;
+		label = plural(counts.new, "keyword to review", "keywords to review");
+		action =
+			counts.new > 0 ? (
 				<Link className="btn btn-primary" to={`/sites/${site.slug}/keywords`}>
 					Review keywords
 				</Link>
@@ -244,6 +275,160 @@ function NextAction({ site }: { site: Site }) {
 				>
 					Run research
 				</button>
+			);
+	}
+	return (
+		<section className="next" aria-label="Next step">
+			<div className="next-figure">
+				<span className="figure tabular">{figure}</span>
+				<span className="next-label">{label}</span>
+			</div>
+			{action}
+		</section>
+	);
+}
+
+/** "Blog connected" after the domain; quiet unless something is wrong (then BlogNotice explains). */
+function BlogWord({ site }: { site: Site }) {
+	const q = useStoreStatus(site.id);
+	if (!q.data) return null;
+	if (q.data.status === "connected")
+		return (
+			<span className="status" data-tone="success">
+				Blog connected
+			</span>
+		);
+	if (q.data.status === "unreachable")
+		return (
+			<span className="status" data-tone="danger">
+				Blog unreachable
+			</span>
+		);
+	return <span className="status">Blog not set up</span>;
+}
+
+/** One plain line when the blog store isn't usable, with the exact fix. */
+function BlogNotice({ site }: { site: Site }) {
+	const q = useStoreStatus(site.id);
+	if (!q.data || q.data.status === "connected") return null;
+	if (q.data.status === "not_provisioned")
+		return (
+			<div className="blog-notice">
+				<p>Posts can't publish until the blog is set up. Run this once in the engine's checkout:</p>
+				<CopyLine text={`pnpm site:provision ${site.profile.domain}`} label="Copy the command" />
+			</div>
+		);
+	return (
+		<div className="blog-notice" role="status">
+			<p>
+				The blog isn't answering, so nothing can publish.{" "}
+				<button className="btn btn-quiet row-action" type="button" onClick={() => q.refetch()} disabled={q.isFetching}>
+					{q.isFetching ? "Checking…" : "Check again"}
+				</button>
+			</p>
+			{q.data.detail ? <p className="blog-detail">{q.data.detail}</p> : null}
+		</div>
+	);
+}
+
+/** Onboarding progress from the knowledge runs: crawl, code read, brand pack. Gone once the pack is approved. */
+function Onboarding({ site }: { site: Site }) {
+	const q = useKnowledgeStatus(site.id);
+	const s = q.data;
+	if (!s || s.brandPack === "approved") return null;
+	const steps: { key: string; label: string; run: Run | null; done: boolean }[] = [
+		{ key: "crawl", label: "Read the website", run: s.lastCrawl, done: s.lastCrawl?.status === "succeeded" },
+		...(site.profile.repo.provider !== "none" || s.lastCodeRead ? [{ key: "code-read", label: "Read the code", run: s.lastCodeRead, done: s.lastCodeRead?.status === "succeeded" }] : []),
+		{
+			key: "brand-pack",
+			label: "Draft the brand pack",
+			run: s.lastBrandPack,
+			done: s.brandPack === "draft",
+		},
+	];
+	return (
+		<section className="onboarding" aria-labelledby="onboarding-title">
+			<h2 className="block-title" id="onboarding-title">
+				Getting to know {site.profile.name}
+			</h2>
+			<ol className="runs">
+				{steps.map((st) => (
+					<OnboardingStep key={st.key} label={st.label} run={st.run} done={st.done} />
+				))}
+			</ol>
+		</section>
+	);
+}
+
+function OnboardingStep({ label, run, done }: { label: string; run: Run | null; done: boolean }) {
+	let word: string;
+	let tone: "success" | "danger" | "warning" | "neutral" = "neutral";
+	let note: string | null = null;
+	if (done) {
+		word = "Done";
+		tone = "success";
+	} else if (!run) word = "Waiting";
+	else if (run.status === "running") word = "Running";
+	else if (run.status === "queued") word = "Queued";
+	else if (run.status === "failed" || run.status === "refused") {
+		word = "Failed";
+		tone = "danger";
+		note = runErrorText(run);
+	} else word = "Done";
+	const at = run ? (run.finishedAt ?? run.startedAt ?? run.createdAt) : null;
+	return (
+		<li className="run">
+			<div className="run-main">
+				<span className="run-job">{label}</span>
+				{note ? (
+					<span className="run-error" title={run?.error ?? undefined}>
+						{note}
+					</span>
+				) : null}
+			</div>
+			<span className="status" data-tone={tone}>
+				{word}
+			</span>
+			{at && word !== "Waiting" ? (
+				<time className="run-time tabular" dateTime={at} title={fullDate(at)}>
+					{ago(at)}
+				</time>
+			) : (
+				<span className="run-time" />
+			)}
+		</li>
+	);
+}
+
+/** Today's digest as quiet lines: what went live, what was held, what it cost. */
+function Today({ site }: { site: Site }) {
+	const q = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
+	return (
+		<section className="block today" aria-labelledby="today-title">
+			<h2 id="today-title" className="block-title">
+				Today
+			</h2>
+			{q.isPending ? (
+				<span className="skeleton" style={{ width: "8rem" }} />
+			) : q.error ? (
+				<BlockError what="today's summary" onRetry={() => q.refetch()} />
+			) : (
+				<dl className="today-lines">
+					<div>
+						<dt>Published</dt>
+						<dd className="tabular">{q.data.digest.published.length}</dd>
+					</div>
+					<div>
+						<dt>Held</dt>
+						<dd className="tabular">
+							{q.data.digest.held.length ? <Link to={`/sites/${site.slug}/posts`}>{q.data.digest.held.length}</Link> : 0}
+						</dd>
+					</div>
+					<div>
+						<dt>Cost</dt>
+						<dd className="tabular">{money(q.data.digest.costUsd)}</dd>
+					</div>
+				</dl>
 			)}
 		</section>
 	);
@@ -287,7 +472,14 @@ function SpendBlock({ site }: { site: Site }) {
 }
 
 function RecentRuns({ site }: { site: Site }) {
-	const q = useQuery({ queryKey: keys.runs(site.id), queryFn: () => api.runs(site.id, 6), staleTime: 10_000, refetchInterval: 30_000 });
+	// Embedding runs are housekeeping; Activity lists them, Overview doesn't.
+	const q = useQuery({
+		queryKey: keys.runs(site.id),
+		queryFn: () => api.runs(site.id, 20),
+		staleTime: 10_000,
+		refetchInterval: 30_000,
+		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),
+	});
 	return (
 		<section className="block" aria-labelledby="runs-title">
 			<h2 id="runs-title" className="block-title">
@@ -306,11 +498,16 @@ function RecentRuns({ site }: { site: Site }) {
 			) : q.data.runs.length === 0 ? (
 				<p className="block-empty">No runs yet. Scheduled jobs start once the site is live.</p>
 			) : (
-				<ul className="runs">
-					{q.data.runs.map((r) => (
-						<RunRow key={r.id} run={r} />
-					))}
-				</ul>
+				<>
+					<ul className="runs">
+						{q.data.runs.map((r) => (
+							<RunRow key={r.id} run={r} />
+						))}
+					</ul>
+					<Link className="runs-more" to={`/sites/${site.slug}/activity`}>
+						All activity
+					</Link>
+				</>
 			)}
 		</section>
 	);
@@ -323,9 +520,9 @@ function RunRow({ run }: { run: Run }) {
 		<li className="run">
 			<div className="run-main">
 				<span className="run-job">{jobLabel(run.job)}</span>
-				{run.status === "failed" && run.error ? (
-					<span className="run-error" title={run.error}>
-						{sentence(run.error)}
+				{(run.status === "failed" || run.status === "refused") && runErrorText(run) ? (
+					<span className="run-error" title={run.error ?? undefined}>
+						{runErrorText(run)}
 					</span>
 				) : null}
 			</div>
@@ -338,8 +535,6 @@ function RunRow({ run }: { run: Run }) {
 		</li>
 	);
 }
-
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function BlockError({ what, onRetry }: { what: string; onRetry: () => void }) {
 	return (

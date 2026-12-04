@@ -795,3 +795,461 @@
 		transform: none;
 	}
 }
+
+/* ======================================================================
+ * Phase 2 shared parts: list rows, forms, save bar, dialog actions.
+ * Same tokens and rhythm as the keyword table and the details panel.
+ * ==================================================================== */
+
+/* ---------- list rows (Posts, Activity, Sites): the keyword row without the checkbox gutter */
+
+.list {
+	--list-bleed: var(--space-3);
+	display: grid;
+	margin-left: calc(var(--list-bleed) * -1);
+	margin-bottom: var(--space-9);
+}
+
+.list-row {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--cols, minmax(0, 1fr));
+	column-gap: var(--space-4);
+	align-items: center;
+	min-height: var(--row-height);
+	padding-left: var(--list-bleed);
+	font-size: var(--text-body);
+	color: var(--color-text-secondary);
+}
+
+/* Hairlines start at the text, so the bleed reads as margin. */
+.list-row::after {
+	content: "";
+	position: absolute;
+	left: var(--list-bleed);
+	right: 0;
+	bottom: 0;
+	height: var(--hairline);
+	background: var(--color-hairline);
+	pointer-events: none;
+}
+
+.list-head {
+	min-height: 2.5rem;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	font-weight: var(--weight-medium);
+	color: var(--color-text-tertiary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.list-row:not(.list-head):not(.list-skeleton):hover {
+		background: var(--color-row-hover);
+	}
+}
+
+.list-row[data-cursor],
+.list-row[data-open],
+.list-row:has(.list-open:focus-visible) {
+	background: var(--color-row-selected);
+	box-shadow: inset 2px 0 0 var(--color-ink);
+}
+
+.list-main {
+	display: grid;
+	min-width: 0;
+	padding: var(--space-2) 0;
+}
+
+.list-open {
+	display: grid;
+	min-width: 0;
+	padding: 0;
+	text-align: start;
+	color: var(--color-text);
+	text-decoration: none;
+	outline: none;
+}
+
+.list-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	font-weight: var(--weight-medium);
+	color: var(--color-text);
+	overflow-wrap: anywhere;
+}
+
+.list-meta {
+	display: none;
+	margin-top: 2px;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	color: var(--color-text-secondary);
+}
+
+/* A second line that always shows (a site's domain). */
+.list-sub {
+	margin-top: 2px;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	color: var(--color-text-secondary);
+}
+
+.list-col-end {
+	text-align: end;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.list-col-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-1);
+	padding-right: var(--space-1);
+}
+
+/* Small text actions beside rows and lines (Release, Run now, Edit, Copy). */
+.row-action {
+	height: var(--control-height-small);
+	padding: 0 var(--space-3);
+	font-size: var(--text-secondary);
+}
+
+/* Row actions: shown on hover, focus or the cursor row; always on touch (same rule as Keywords). */
+.list-col-actions .row-action {
+	opacity: 0;
+	transition: opacity var(--duration-hover) ease;
+}
+
+.list-row:focus-within .row-action,
+.list-row[data-cursor] .row-action,
+.list-col-actions .row-action:focus-visible {
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.list-row:hover .row-action {
+		opacity: 1;
+	}
+}
+
+@media (hover: none), (pointer: coarse) {
+	.list-col-actions .row-action {
+		opacity: 1;
+	}
+}
+
+.list-skeleton .skeleton {
+	display: block;
+}
+
+@media (max-width: 48rem) {
+	.list {
+		--list-bleed: 0px;
+	}
+}
+
+/* ---------- tabs with something on the right (search, filters) */
+
+.tabs-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	border-bottom: var(--hairline) solid var(--color-hairline);
+}
+
+.tabs-bar .tabs {
+	border-bottom: 0;
+	min-width: 0;
+}
+
+.tabs-trailing {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex: none;
+}
+
+@media (max-width: 48rem) {
+	.tabs-bar {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		border-bottom: 0;
+	}
+	.tabs-bar .tabs {
+		border-bottom: var(--hairline) solid var(--color-hairline);
+	}
+	.tabs-trailing {
+		padding-top: var(--space-3);
+	}
+	.tabs-trailing > * {
+		flex: 1;
+	}
+}
+
+/* ---------- breadcrumb: one quiet link back */
+
+.crumbs {
+	margin-bottom: var(--space-2);
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+}
+
+.crumbs a {
+	color: var(--color-text-secondary);
+	text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.crumbs a:hover {
+		color: var(--color-text);
+	}
+}
+
+/* ---------- buttons: the one destructive variant, used only inside confirmations */
+
+.btn-danger {
+	background: var(--color-danger);
+	color: var(--color-text-on-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.btn-danger:not(:disabled):hover {
+		background: color-mix(in oklch, var(--color-danger) 88%, black);
+	}
+}
+
+.btn-add {
+	justify-self: start;
+}
+
+/* ---------- forms: one grid, label column and control column */
+
+.form-section {
+	padding: var(--space-6) 0;
+	border-top: var(--hairline) solid var(--color-hairline);
+}
+
+.form-section:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.form-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	margin-bottom: var(--space-4);
+}
+
+.form-section-head .block-title {
+	margin-bottom: 0;
+}
+
+.form-grid {
+	display: grid;
+	gap: var(--space-5);
+}
+
+.form-row {
+	display: grid;
+	grid-template-columns: 11rem minmax(0, 1fr);
+	column-gap: var(--space-5);
+	align-items: start;
+}
+
+.form-row-full {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
+
+/* Label text sits on the first line of its control (36 px control, 18 px label line). */
+.form-label {
+	padding-top: 9px;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	font-weight: var(--weight-medium);
+	color: var(--color-text);
+}
+
+.form-control {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+	max-width: 36rem;
+}
+
+.form-hint,
+.form-static {
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	color: var(--color-text-secondary);
+}
+
+.form-static {
+	padding-top: 9px;
+}
+
+.form-hint [data-tone="warning"] {
+	color: var(--color-warning);
+}
+
+.textarea {
+	height: auto;
+	min-height: var(--control-height);
+	padding: var(--space-2) var(--space-3);
+	line-height: var(--leading-body);
+	resize: vertical;
+	field-sizing: content;
+	max-height: 24rem;
+}
+
+.input[aria-invalid="true"],
+.select-trigger[aria-invalid="true"] {
+	border-color: var(--color-danger);
+}
+
+.input-affix {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.input-number {
+	width: 7.5rem;
+}
+
+.input-suffix {
+	font-size: var(--text-secondary);
+	color: var(--color-text-secondary);
+}
+
+.select-field {
+	width: 100%;
+	max-width: 20rem;
+}
+
+.popup-scroll {
+	max-height: min(22rem, var(--available-height, 22rem));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* A list of short strings: an input per item, remove beside it. */
+.list-field {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.list-field-items {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.list-field-item {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.list-field-row {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-1);
+}
+
+.list-field[data-short] .list-field-items {
+	max-width: 22rem;
+}
+
+.list-field-row > .icon-btn {
+	flex: none;
+	margin-top: 4px;
+}
+
+@media (max-width: 40rem) {
+	.form-row {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--space-2);
+	}
+	.form-label,
+	.form-static {
+		padding-top: 0;
+	}
+}
+
+/* ---------- save bar: the bulk bar's surface, for unsaved changes */
+
+.savebar {
+	z-index: var(--z-bulkbar);
+}
+
+/* ---------- dialogs: forms and confirmations */
+
+.dialog[data-wide] {
+	width: min(36rem, calc(100vw - var(--space-6)));
+}
+
+.dialog-form {
+	display: grid;
+	gap: var(--space-5);
+}
+
+.dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-2);
+}
+
+.confirm-title {
+	margin-bottom: var(--space-2);
+}
+
+.confirm-body {
+	margin-bottom: var(--space-5);
+	color: var(--color-text-secondary);
+}
+
+@media (max-width: 40rem) {
+	.dialog-actions .btn {
+		flex: 1;
+		height: 2.75rem;
+	}
+}
+
+/* ---------- copyable command */
+
+.copy-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.copy-text {
+	min-width: 0;
+	padding: var(--space-1) var(--space-2);
+	border-radius: var(--radius-small);
+	background: var(--color-fill-hover);
+	font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	font-size: var(--text-secondary);
+	line-height: var(--leading-secondary);
+	color: var(--color-text);
+	overflow-wrap: anywhere;
+}
+
+/* While the save bar or bulk bar is up, toasts sit above it instead of covering its buttons. */
+body:has(.bulkbar) .toast-viewport {
+	bottom: calc(var(--space-5) + 2.75rem + var(--space-3));
+}
+
+@media (max-width: 40rem) {
+	body:has(.bulkbar) .toast-viewport {
+		bottom: calc(var(--space-3) + 3.25rem + var(--space-2) + env(safe-area-inset-bottom));
+	}
+}
