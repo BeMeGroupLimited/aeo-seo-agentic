@@ -8,7 +8,7 @@
  * AI gap (0-1): how open the question's answer space is to us.
  *   aiGap = 0.30 * weakAnswers + 0.30 * competitorPresence + 0.40 * notCoveredByUs
  *     weakAnswers        = 1 - strong answer pages / results considered (0.5 when nothing was found)
- *     competitorPresence = min(1, competitor results / 2)
+ *     competitorPresence = min(1, distinct competitor domains in the results / 2)
  *     notCoveredByUs     = 0 if our domain ranks for it or we already have a similar post, else 1
  *
  * Rank (0-1, orders the weekly list):
@@ -42,7 +42,8 @@ export interface ScoreInput {
 export function computeScore(input: ScoreInput): ScoreBreakdown {
 	const { results } = input;
 	const strong = results.filter((r) => r.strongAnswer).length;
-	const competitors = results.filter((r) => r.competitor && !r.own).length;
+	// Distinct competitor domains: one competitor ranking twice is still one competitor.
+	const competitors = new Set(results.filter((r) => r.competitor && !r.own).map((r) => r.domain)).size;
 	const ownRanks = results.some((r) => r.own);
 
 	const weakAnswers = results.length === 0 ? 0.5 : 1 - strong / results.length;

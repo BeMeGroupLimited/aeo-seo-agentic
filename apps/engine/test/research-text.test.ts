@@ -29,7 +29,8 @@ describe("question matching", () => {
 });
 
 describe("AI-gap score", () => {
-	const r = (strongAnswer: boolean, competitor: boolean, own = false) => ({ url: "https://x.example.com/a", domain: "x.example.com", strongAnswer, competitor, own });
+	let n = 0;
+	const r = (strongAnswer: boolean, competitor: boolean, own = false, domain = `d${n++}.example.com`) => ({ url: `https://${domain}/a${n}`, domain, strongAnswer, competitor, own });
 
 	it("is highest when top results are weak, competitors are cited and we have no page", () => {
 		const open = computeScore({ results: [r(false, true), r(false, true)], similarPost: false, sourceDomains: ["a.com", "b.com", "c.com"], fit: 1, note: null });
@@ -46,6 +47,11 @@ describe("AI-gap score", () => {
 		expect(s.inputs).toMatchObject({ competitorCited: true, siteHasPage: true, siteHasPageBecause: ["post"], sourceDomains: ["a.com"] });
 		expect(s.weights).toMatchObject({ weakAnswers: 0.3, competitorPresence: 0.3, notCoveredByUs: 0.4 });
 		expect(s.note).toBe("n");
+	});
+
+	it("counts a competitor once however many of its pages rank", () => {
+		const twice = computeScore({ results: [r(false, true, false, "same.example.com"), r(false, true, false, "same.example.com")], similarPost: false, sourceDomains: [], fit: 1, note: null });
+		expect(twice.components.competitorPresence).toBe(0.5);
 	});
 
 	it("is neutral about answer quality when nothing was found", () => {
