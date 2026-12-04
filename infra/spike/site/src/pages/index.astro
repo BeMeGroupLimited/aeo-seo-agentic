@@ -1,0 +1,26 @@
+---
+import { getEmDashCollection, getSiteSettings } from "emdash";
+import Base from "../layouts/Base.astro";
+import { publicUrl, sitePath } from "../lib/site";
+
+const settings = await getSiteSettings();
+const { entries, error } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 50,
+});
+if (error) throw error;
+const siteTitle = settings.title || "Blog";
+---
+
+<Base title={siteTitle} canonical={publicUrl("/")}>
+	<h1>{siteTitle}</h1>
+	<ul class="post-list">
+		{
+			entries.map((post) => (
+				<li>
+					<a href={sitePath(`/${post.data.slug}`)}>{post.data.title}</a>
+				</li>
+			))
+		}
+	</ul>
+</Base>

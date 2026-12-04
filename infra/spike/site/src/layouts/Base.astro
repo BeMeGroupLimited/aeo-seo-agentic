@@ -1,0 +1,36 @@
+---
+import "../styles/site.css";
+import { sitePath } from "../lib/site";
+
+interface Props {
+	title: string;
+	description?: string | null;
+	canonical?: string | null;
+	ogType?: "article" | "website";
+	robots?: string | null;
+	jsonLd?: string | null;
+}
+
+const { title, description, canonical, ogType = "website", robots, jsonLd } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		{description && <meta name="description" content={description} />}
+		{robots && <meta name="robots" content={robots} />}
+		{canonical && <link rel="canonical" href={canonical} />}
+		<meta property="og:type" content={ogType} />
+		<meta property="og:title" content={title} />
+		{canonical && <meta property="og:url" content={canonical} />}
+		<link rel="icon" type="image/svg+xml" href={sitePath("/favicon.svg")} />
+		{jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+	</head>
+	<body>
+		<header class="site-header"><a href={sitePath("/")}>Blog</a></header>
+		<main><slot /></main>
+	</body>
+</html>

@@ -1,0 +1,110 @@
+---
+import { decodeSlug, getEmDashEntry, getSiteSettings } from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../layouts/Base.astro";
+import { jsonLd, publicUrl, siteOrigin } from "../lib/site";
+
+interface FaqItem {
+	question: string;
+	answer: string;
+}
+
+const slug = decodeSlug(Astro.params.slug);
+const result = slug ? await getEmDashEntry("posts", slug) : null;
+if (result?.error) throw result.error;
+const post = result?.entry ?? null;
+
+let page: {
+	title: string;
+	summary: string | null;
+	canonical: string;
+	faq: FaqItem[];
+	graph: string;
+	body: unknown;
+} | null = null;
+
+if (post) {
+	const settings = await getSiteSettings();
+	const data = post.data as Record<string, unknown> & {
+		slug: string;
+		title: string;
+		publishedAt?: Date | null;
+		updatedAt?: Date | null;
+	};
+	const canonical = publicUrl(`/${data.slug}`);
+	const summary = typeof data.summary === "string" ? data.summary : null;
+	const faq = Array.isArray(data.faq) ? (data.faq as FaqItem[]) : [];
+	const graph = [
+		{
+			"@type": "Article",
+			"@id": `${canonical}#article`,
+			headline: data.title,
+			description: summary ?? undefined,
+			url: canonical,
+			mainEntityOfPage: canonical,
+			datePublished: data.publishedAt ? new Date(data.publishedAt).toISOString() : undefined,
+			dateModified: data.updatedAt ? new Date(data.updatedAt).toISOString() : undefined,
+			publisher: { "@type": "Organization", name: settings.title || undefined, url: siteOrigin() },
+		},
+		...(faq.length > 0
+			? [
+					{
+						"@type": "FAQPage",
+						"@id": `${canonical}#faq`,
+						url: canonical,
+						mainEntity: faq.map((item) => ({
+							"@type": "Question",
+							name: item.question,
+							acceptedAnswer: { "@type": "Answer", text: item.answer },
+						})),
+					},
+				]
+			: []),
+	];
+	page = {
+		title: data.title,
+		summary,
+		canonical,
+		faq,
+		graph: jsonLd({ "@context": "https://schema.org", "@graph": graph }),
+		body: data.body,
+	};
+} else {
+	Astro.response.status = 404;
+}
+---
+
+{
+	page ? (
+		<Base
+			title={page.title}
+			description={page.summary}
+			canonical={page.canonical}
+			ogType="article"
+			jsonLd={page.graph}
+		>
+			<article>
+				<h1>{page.title}</h1>
+				{page.summary && <p class="answer">{page.summary}</p>}
+				{Array.isArray(page.body) && <PortableText value={page.body} />}
+				{page.faq.length > 0 && (
+					<section class="faq">
+						<h2>FAQ</h2>
+						<dl>
+							{page.faq.map((item) => (
+								<>
+									<dt>{item.question}</dt>
+									<dd>{item.answer}</dd>
+								</>
+							))}
+						</dl>
+					</section>
+				)}
+			</article>
+		</Base>
+	) : (
+		<Base title="Not found" robots="noindex">
+			<h1>Not found</h1>
+		</Base>
+	)
+}

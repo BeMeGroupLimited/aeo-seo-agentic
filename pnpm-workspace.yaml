@@ -1,0 +1,5 @@
+# Root project only. infra/spike/site is a separate pnpm root with its own
+# lockfile (it is the build context of the site image).
+# Mirrors .npmrc for pnpm versions that read settings from this file.
+saveExact: true
+ignoreScripts: true

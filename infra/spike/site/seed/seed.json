@@ -1,0 +1,33 @@
+{
+	"$schema": "https://emdashcms.com/seed.schema.json",
+	"version": "1",
+	"meta": { "name": "M0 spike posts", "description": "Posts collection for the AEO/SEO engine spike" },
+	"collections": [
+		{
+			"slug": "posts",
+			"label": "Posts",
+			"labelSingular": "Post",
+			"urlPattern": "/{slug}",
+			"titleField": "title",
+			"supports": ["drafts", "revisions", "seo"],
+			"fields": [
+				{ "slug": "title", "label": "Title", "type": "string", "required": true },
+				{ "slug": "summary", "label": "Answer", "type": "text" },
+				{ "slug": "body", "label": "Body", "type": "portableText" },
+				{
+					"slug": "faq",
+					"label": "FAQ",
+					"type": "repeater",
+					"validation": {
+						"minItems": 0,
+						"maxItems": 20,
+						"subFields": [
+							{ "slug": "question", "label": "Question", "type": "string", "required": true },
+							{ "slug": "answer", "label": "Answer", "type": "text", "required": true }
+						]
+					}
+				}
+			]
+		}
+	]
+}
