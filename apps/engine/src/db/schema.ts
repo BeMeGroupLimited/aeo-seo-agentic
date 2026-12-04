@@ -101,15 +101,30 @@ export const keywords = pgTable(
 		difficulty: integer("difficulty"),
 		aiGap: doublePrecision("ai_gap"),
 		template: text("template"),
-		/** candidate | approved | rejected | used */
-		status: text("status").notNull().default("candidate"),
+		/** new | approved | rejected | used (taken by the writer) */
+		status: text("status").notNull().default("new"),
 		metrics: jsonb("metrics").notNull().default({}),
+		/** Overall rank score 0-1 (research). */
+		score: doublePrecision("score"),
+		/** Why the candidate ranks where it does: formula, inputs and components (contracts ScoreBreakdownSchema). */
+		scoreBreakdown: jsonb("score_breakdown").notNull().default({}),
+		/** Where the question was found (contracts KeywordSourceSchema[]). */
+		sources: jsonb("sources").notNull().default([]),
+		notes: text("notes"),
+		/** The research run that proposed it. */
+		runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
+		approvedAt: timestamp("approved_at", { withTimezone: true }),
+		/** When the writer took it from the backlog, and the idempotency key it took it with. */
+		takenAt: timestamp("taken_at", { withTimezone: true }),
+		takenBy: text("taken_by"),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},
 	(t) => [
 		uniqueIndex("keywords_site_query_key").on(t.siteId, sql`lower(${t.query})`),
 		index("keywords_site_status_idx").on(t.siteId, t.status),
+		index("keywords_site_backlog_idx").on(t.siteId, t.status, t.approvedAt),
+		uniqueIndex("keywords_site_taken_by_key").on(t.siteId, t.takenBy),
 	],
 );
 

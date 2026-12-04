@@ -35,6 +35,7 @@ import type { JobQueue } from "../jobs/queue.ts";
 import type { JobDefinition } from "../jobs/types.ts";
 import type { Secrets } from "../secrets/index.ts";
 import type { SitesService } from "../sites/index.ts";
+import { mountKeywordRoutes } from "./keywords.ts";
 
 export interface AppDeps {
 	db: Database;
@@ -290,6 +291,8 @@ export function createApp(deps: AppDeps) {
 		await db.forSite(id).audit.write({ action: "secret.deleted", actor: actor(c), subjectType: "secret", subjectId: kind });
 		return c.json({ ok: true });
 	});
+
+	mountKeywordRoutes(app, { db, sites, clock });
 
 	return app;
 }
