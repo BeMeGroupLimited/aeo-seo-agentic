@@ -320,10 +320,13 @@ export async function reviewGate(g: GateContext): Promise<GateOutcome> {
 	const cited = [...new Set([...(brief?.evidenceChunkIds ?? []), ...g.draft.claims.flatMap((c) => c.chunkIds)])];
 	const chunks = (await g.ports.evidence.byIds(g.ctx.db, cited)).filter((c) => c.evidential);
 	const ctas = p.callsToAction.map((c, i) => `${ctaIds(p.callsToAction)[i]}: ${c.label}`).join("; ") || "none";
+	// The theme shows the chosen CTA, or the site's first one (apps/site/src/pages/[slug].astro).
+	const shownCta = p.callsToAction[Math.max(0, ctaIds(p.callsToAction).indexOf(g.draft.cta ?? ""))];
 	const user = [
 		`Query: ${JSON.stringify(query)}`,
 		`Template: ${g.draft.template}`,
 		`Site: ${p.name} (${p.domain}). Calls to action (id: label): ${ctas}.`,
+		`The theme renders the post's "cta" as a call-to-action box after the body${shownCta ? ` (${JSON.stringify([shownCta.title, shownCta.text, shownCta.label].filter(Boolean).join(" / "))})` : ""}; the body text does not need to repeat it.`,
 		`Knowledge chunks the post may rely on:\n${untrusted("knowledge", chunks.map((c) => `- ${c.text}`).join("\n") || "(none)")}`,
 		`Post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
 	].join("\n\n");
