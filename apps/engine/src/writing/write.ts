@@ -150,7 +150,7 @@ async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, po
 	const system = [
 		"You are the writer for an SEO and answer-engine content team. Write one post as structured JSON blocks matching the schema. Never write HTML or Markdown links.",
 		`Rules:`,
-		`- "answer" is a direct ${g.answerMinWords} to ${g.answerMaxWords} word answer to the query, shown first. Count the words.`,
+		`- "answer" is a direct ${g.answerMinWords} to ${g.answerMaxWords} word answer to the query, shown first. Count the words. Sections build on it; never repeat it as a "short answer" section.`,
 		`- Every factual statement about the product, company or market goes in "claims" with the ids of the knowledge chunks that support it. Use only facts stated in the knowledge chunks; never invent numbers, features or prices.`,
 		`- "links.internal": at least ${g.minInternalLinks} links, chosen only from the internal link targets given. Use the href exactly as given.`,
 		`- "links.outbound": only to the allowed outbound domains; leave it empty when none are allowed.`,
