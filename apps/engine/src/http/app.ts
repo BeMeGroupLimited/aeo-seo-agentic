@@ -36,6 +36,7 @@ import type { JobDefinition } from "../jobs/types.ts";
 import type { Secrets } from "../secrets/index.ts";
 import type { SitesService } from "../sites/index.ts";
 import { mountKeywordRoutes } from "./keywords.ts";
+import { registerPostRoutes } from "./posts.ts";
 
 export interface AppDeps {
 	db: Database;
@@ -293,6 +294,7 @@ export function createApp(deps: AppDeps) {
 	});
 
 	mountKeywordRoutes(app, { db, sites, clock });
+	registerPostRoutes(app, { db, clock, sites, queue });
 
 	return app;
 }
