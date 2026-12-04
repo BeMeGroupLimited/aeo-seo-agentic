@@ -2,6 +2,8 @@
 
 Read `docs/spec.md` before any change. It holds the domain glossary, decisions, seams and milestones. `docs/overview.md` holds the background and why each decision was made.
 
+For any UI work (admin UI or reader theme), also read `docs/design.md` and follow its rules and per-screen process.
+
 ## Rules
 
 - Use the spec's glossary terms in code and docs (site, site profile, knowledge chunk, keyword candidate, brief, draft, post, gate, held, store, run, citation).
