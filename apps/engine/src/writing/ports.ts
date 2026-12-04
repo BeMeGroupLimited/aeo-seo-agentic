@@ -7,6 +7,7 @@
  */
 import type { DraftTemplate } from "@aeo/contracts";
 import { DRAFT_TEMPLATES } from "@aeo/contracts";
+import { nextFromBacklog } from "../approval/index.ts";
 import type { SiteScope } from "../db/scoped.ts";
 
 export type ChunkSource = "human" | "code" | "crawl" | "agent";
@@ -34,8 +35,11 @@ export interface BacklogItem {
 }
 
 export interface Backlog {
-	/** The next approved keyword to write, or null when the backlog is empty. */
-	next(scope: SiteScope): Promise<BacklogItem | null>;
+	/**
+	 * The next approved keyword to write, or null when the backlog is empty.
+	 * Taking it marks it used; the same `takenBy` gets the same keyword back.
+	 */
+	next(scope: SiteScope, who: { takenBy: string; actor: string; runId: string | null }): Promise<BacklogItem | null>;
 	/** Mark a keyword as written so it is not taken again. */
 	markUsed(scope: SiteScope, keywordId: string): Promise<void>;
 }
@@ -99,18 +103,16 @@ export const textMatchEvidence: Evidence = {
 	},
 };
 
-/** Default Backlog: the oldest approved keyword, read straight from `keywords`. Replace with research `nextFromBacklog`. */
-export const keywordTableBacklog: Backlog = {
-	async next(scope) {
-		const approved = await scope.keywords.list({ status: "approved", limit: 200 });
-		const oldest = approved.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
-		if (!oldest) return null;
-		const template = (DRAFT_TEMPLATES as readonly string[]).includes(oldest.template ?? "") ? (oldest.template as DraftTemplate) : "answer";
-		return { keywordId: oldest.id, query: oldest.query, template };
+/** Default Backlog: the approval module's backlog (approval order, then score). */
+export const approvalBacklog: Backlog = {
+	async next(scope, who) {
+		const kw = await nextFromBacklog(scope, { takenBy: who.takenBy, actor: who.actor, runId: who.runId });
+		if (!kw) return null;
+		const template = (DRAFT_TEMPLATES as readonly string[]).includes(kw.template ?? "") ? (kw.template as DraftTemplate) : "answer";
+		return { keywordId: kw.id, query: kw.question, template };
 	},
-	async markUsed(scope, keywordId) {
-		await scope.keywords.setStatus(keywordId, "used");
-	},
+	// nextFromBacklog already marks the keyword used when it is taken.
+	async markUsed() {},
 };
 
 function shingles(text: string, n = 3): Set<string> {
@@ -147,6 +149,6 @@ export const shingleSimilarity: Similarity = {
 
 export const defaultContentPorts: ContentPorts = {
 	evidence: textMatchEvidence,
-	backlog: keywordTableBacklog,
+	backlog: approvalBacklog,
 	similarity: shingleSimilarity,
 };

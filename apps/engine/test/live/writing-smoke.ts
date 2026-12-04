@@ -171,8 +171,8 @@ async function main() {
 	await engine.secrets.forSite(site.id).put(EMDASH_TOKEN_SECRET, await mintAuthorToken());
 	const scope = db.forSite(site.id);
 	for (const text of FACTS) await scope.kbChunks.create({ source: "human", text, sourceRef: "https://bemeapp.ai/ (home page, 2026-12-04)" });
-	const kw = await scope.keywords.create({ query: QUERY, template: "answer", intent: "informational" });
-	await scope.keywords.setStatus(kw.id, "approved");
+	const kw = await scope.keywords.create({ question: QUERY, template: "answer", intent: "informational" });
+	await scope.keywords.approve(kw.id, new Date());
 
 	const { run } = await engine.runJob({ name: "write", siteId: site.id, input: {}, idempotencyKey: "smoke-1", trigger: "operator" });
 	const runs = await scope.runs.list({ limit: 20 });

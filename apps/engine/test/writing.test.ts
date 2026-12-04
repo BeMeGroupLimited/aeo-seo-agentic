@@ -60,8 +60,8 @@ async function world(profile: Partial<SiteProfileInput> = {}, keyword = "how to 
 
 async function approveKeyword(site: Site, query: string) {
 	const scope = t.db.forSite(site.id);
-	const kw = await scope.keywords.create({ query, template: "answer" });
-	await scope.keywords.setStatus(kw.id, "approved");
+	const kw = await scope.keywords.create({ question: query, template: "answer" });
+	await scope.keywords.approve(kw.id, new Date());
 	return kw;
 }
 
@@ -148,7 +148,7 @@ describe("write → check-and-publish", () => {
 		const cap = (await scope.runs.list({ job: "check-and-publish" }))[0]!;
 		expect(published).toMatchObject({ subjectId: post.id, runId: cap.id, detail: { storeId: post.storeId, url: post.url } });
 		expect(checks.every((c) => c.runId === cap.id)).toBe(true);
-		expect((await scope.keywords.list({ status: "used" })).map((k) => k.query)).toEqual(["how to build a daily habit"]);
+		expect((await scope.keywords.list({ status: "used" })).map((k) => k.question)).toEqual(["how to build a daily habit"]);
 		expect((await t.store.list(w.site)).map((p) => p.slug)).toEqual(["how-to-build-a-daily-habit"]);
 	});
 
@@ -166,7 +166,8 @@ describe("write → check-and-publish", () => {
 
 	it("reports an empty backlog without creating posts", async () => {
 		const w = await world();
-		await t.db.forSite(w.site.id).keywords.setStatus((await t.db.forSite(w.site.id).keywords.list())[0]!.id, "rejected");
+		const scope = t.db.forSite(w.site.id);
+		await scope.keywords.reject((await scope.keywords.list())[0]!.id, new Date());
 		scriptAll(w, draft(w));
 		const { run } = await write(w.site);
 		expect(run.output).toEqual({ status: "backlog-empty" });

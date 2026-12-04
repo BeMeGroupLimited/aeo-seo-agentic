@@ -183,7 +183,7 @@ async function itemForPost(ctx: JobContext, post: PostRecord): Promise<BacklogIt
 	if (!post.keywordId) throw new Error(`post ${post.id} has no keyword to write from`);
 	const kw = await ctx.db.keywords.get(post.keywordId);
 	const template = (kw.template ?? "answer") as DraftTemplate;
-	return { keywordId: kw.id, query: kw.query, template };
+	return { keywordId: kw.id, query: kw.question, template };
 }
 
 export function createWriteJob(ports: ContentPorts) {
@@ -207,13 +207,13 @@ export function createWriteJob(ports: ContentPorts) {
 			let post: PostRecord | null;
 			if (ctx.input.keywordId) {
 				const kw = await scope.keywords.get(ctx.input.keywordId);
-				item = { keywordId: kw.id, query: kw.query, template: (kw.template ?? "answer") as DraftTemplate };
+				item = { keywordId: kw.id, query: kw.question, template: (kw.template ?? "answer") as DraftTemplate };
 				post = await scope.posts.findByKeyword(kw.id);
 			} else {
 				// list() is newest first, so the last one is the oldest unfinished post.
 				post = (await scope.posts.list({ states: ["approved", "briefed"], limit: 50 })).at(-1) ?? null;
 				if (!post) {
-					item = await ports.backlog.next(scope);
+					item = await ports.backlog.next(scope, { takenBy: `write-${ctx.runId}`, actor: ctx.actor, runId: ctx.runId });
 					if (!item) return { status: "backlog-empty" };
 					post = await scope.posts.findByKeyword(item.keywordId);
 				}
