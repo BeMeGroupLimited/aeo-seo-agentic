@@ -5,12 +5,12 @@
  * them to another model with MODEL_AGENTS. The draft under review is passed
  * to those models as untrusted data: it was written from crawled text.
  */
-import type { Draft, DraftTemplate, GateName, GateReason, GateResult, GateThresholds } from "@aeo/contracts";
+import { ctaIds, TEMPLATE_BLOCK, type Draft, type DraftTemplate, type GateName, type GateReason, type GateResult, type GateThresholds } from "@aeo/contracts";
 import { z } from "zod";
 import type { PostRecord } from "../db/repos/posts.ts";
 import type { JobContext } from "../jobs/types.ts";
 import { untrusted, UNTRUSTED_DATA_RULE } from "../model/untrusted.ts";
-import { briefOf, classifyLink, draftOf, draftText, urlsInText, wordCount } from "../writing/content.ts";
+import { briefOf, classifyLink, draftBlocks, draftOf, draftText, urlsInText, wordCount } from "../writing/content.ts";
 import type { ContentPorts } from "../writing/ports.ts";
 
 export interface GateContext {
@@ -137,8 +137,11 @@ export const JSON_LD_PRIMARY: Record<DraftTemplate, string[]> = {
 	howto: ["HowTo"],
 	glossary: ["DefinedTerm", "Article"],
 	best: ["ItemList", "Article"],
-	stats: ["Article", "Dataset"],
+	// The theme marks stats posts up as an article whose citation names each figure's source (no Dataset).
+	stats: ["Article", "BlogPosting"],
 };
+/** Optional types that need content to be emitted (apps/site/CONTENT_MODEL.md "Templates"). */
+const JSON_LD_NEEDS_BLOCK: Record<string, string> = { HowTo: "steps", DefinedTerm: "definition", ItemList: "rankedList" };
 export const JSON_LD_KNOWN = new Set(["Article", "BlogPosting", "FAQPage", "HowTo", "DefinedTerm", "ItemList", "Dataset", "Table", "BreadcrumbList"]);
 
 export async function structureGate(g: GateContext): Promise<GateResult> {
@@ -180,6 +183,45 @@ export async function structureGate(g: GateContext): Promise<GateResult> {
 			if (b.type === "table" && !draft.tables[b.tableIndex]) reasons.push(reason("table_missing", `section ${i} places table ${b.tableIndex}, which does not exist`, { section: i, tableIndex: b.tableIndex }));
 		}),
 	);
+
+	// The template's own structure, as the reader theme renders it.
+	const blocks = draftBlocks(draft);
+	const required = TEMPLATE_BLOCK[draft.template];
+	const count = (type: string) => blocks.filter((b) => b.type === type).length;
+	if (required && count(required) === 0) {
+		reasons.push(reason("template_block_missing", `a ${draft.template} post needs a ${required} block`, { template: draft.template, block: required }));
+	}
+	if (draft.template === "stats" && count("stat") > 0 && count("stat") < 3) {
+		reasons.push(reason("too_few_stats", `a stats post needs at least 3 stat blocks; it has ${count("stat")}`, { stats: count("stat"), min: 3 }));
+	}
+	for (const [type, block] of Object.entries(JSON_LD_NEEDS_BLOCK)) {
+		if (draft.jsonLdTypes.includes(type) && count(block) === 0) reasons.push(reason("jsonld_without_content", `${type} is declared but the post has no ${block} block`, { type, block }));
+	}
+	const ids = new Set(ctaIds(p.callsToAction));
+	if (draft.cta && !ids.has(draft.cta)) reasons.push(reason("cta_unknown", `the closing call to action "${draft.cta}" is not one of the site's CTAs`, { ctaId: draft.cta }));
+	blocks.forEach((b, i) => {
+		if (b.type === "stat") {
+			const kind = classifyLink(b.source.url, p);
+			if (kind !== "internal" && kind !== "allowed") {
+				reasons.push(reason("stat_source_not_allowed", `the figure "${b.value}" cites ${b.source.url}, which is neither ${p.domain} nor an allowed domain`, { block: i, value: b.value, href: b.source.url }));
+			}
+		} else if (b.type === "comparison") {
+			const bad = b.rows.filter((r) => r.values.length !== b.items.length).map((r) => r.feature);
+			if (bad.length) reasons.push(reason("comparison_shape", `comparison rows need one value per compared item (${b.items.length})`, { block: i, rows: bad }));
+		} else if (b.type === "cta" && !ids.has(b.ctaId)) {
+			reasons.push(reason("cta_unknown", `the inline call to action "${b.ctaId}" is not one of the site's CTAs`, { block: i, ctaId: b.ctaId }));
+		} else if (b.type === "rankedList") {
+			for (const item of b.items) {
+				if (!item.url) continue;
+				const kind = classifyLink(item.url, p);
+				if (kind !== "internal" && kind !== "allowed") reasons.push(reason("outbound_not_allowed", `ranked item link ${item.url} is not on an allowed domain`, { href: item.url }));
+			}
+		}
+	});
+	for (const src of draft.sources) {
+		const kind = classifyLink(src.url, p);
+		if (kind !== "internal" && kind !== "allowed") reasons.push(reason("source_not_allowed", `source ${src.url} is not on ${p.domain} or an allowed domain`, { href: src.url }));
+	}
 
 	if (await g.ctx.db.posts.findBySlug(draft.slug, { exceptId: g.post.id })) {
 		reasons.push(reason("slug_taken", `another post already uses the slug ${draft.slug}`, { slug: draft.slug }));

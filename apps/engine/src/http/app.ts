@@ -36,7 +36,9 @@ import type { JobDefinition } from "../jobs/types.ts";
 import type { Secrets } from "../secrets/index.ts";
 import type { SitesService } from "../sites/index.ts";
 import { mountKeywordRoutes } from "./keywords.ts";
+import { registerInternalRoutes } from "./internal.ts";
 import { registerPostRoutes } from "./posts.ts";
+import { registerStoreStatusRoute } from "./store-status.ts";
 import { registerKnowledgeRoutes } from "../knowledge/http.ts";
 
 export interface AppDeps {
@@ -53,6 +55,8 @@ export interface AppDeps {
 	/** Trust X-Forwarded-For / X-Forwarded-Proto from a reverse proxy (Caddy). */
 	trustProxy: boolean;
 	log?: (message: string, data?: Record<string, unknown>) => void;
+	/** Key for the per-site internal tokens (site containers' live profile); null turns /internal/* off. */
+	internalKey?: string | null;
 }
 
 type Vars = { operator: { id: string; email: string } };
@@ -296,6 +300,8 @@ export function createApp(deps: AppDeps) {
 
 	mountKeywordRoutes(app, { db, sites, clock });
 	registerPostRoutes(app, { db, clock, sites, queue });
+	registerStoreStatusRoute(app, { sites, secrets, clock });
+	registerInternalRoutes(app, { db, internalKey: deps.internalKey });
 	registerKnowledgeRoutes(app, { db, clock, sites, secrets, queue, log });
 
 	return app;

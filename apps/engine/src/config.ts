@@ -32,7 +32,15 @@ export const ConfigSchema = z.object({
 	MODEL_AGENTS: jsonRecord,
 	WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
 	MIGRATE_ON_START: z.enum(["0", "1"]).default("1"),
-});
+	/** Signs per-site tokens for /internal/* (site containers fetch their live profile). Unset: /internal/* is off. */
+	ENGINE_INTERNAL_KEY: z.string().min(32, "ENGINE_INTERNAL_KEY needs at least 32 characters").optional(),
+	/**
+	 * `anthropic` (default) or `fixture`: a deterministic stand-in that writes
+	 * from the prompt's own evidence, for end-to-end tests of a running stack
+	 * only. Refused when NODE_ENV=production.
+	 */
+	MODEL_PORT: z.enum(["anthropic", "fixture"]).default("anthropic"),
+}).refine((c) => !(c.MODEL_PORT === "fixture" && c.NODE_ENV === "production"), { path: ["MODEL_PORT"], message: "the fixture model is for tests only and is refused when NODE_ENV=production" });
 export type Config = z.infer<typeof ConfigSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

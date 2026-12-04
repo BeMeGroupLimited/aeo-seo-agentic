@@ -24,7 +24,16 @@
     "demo:down": "sh infra/demo/scripts/down.sh",
     "demo:assets": "sh infra/demo/scripts/fetch-client-assets.sh",
     "demo:seed": "node infra/demo/scripts/seed-demo-posts.ts",
-    "test:demo": "vitest run --config vitest.demo.config.ts"
+    "test:demo": "vitest run --config vitest.demo.config.ts",
+    "mvp:up": "sh infra/mvp/scripts/up.sh",
+    "mvp:down": "sh infra/mvp/scripts/down.sh",
+    "mvp:status": "sh infra/mvp/scripts/status.sh",
+    "mvp:seed-beme": "sh infra/mvp/scripts/provision.sh seed-beme",
+    "mvp:code": "sh infra/mvp/scripts/provision.sh code",
+    "mvp:admin": "sh infra/mvp/scripts/provision.sh admin",
+    "site:provision": "sh infra/mvp/scripts/provision.sh provision",
+    "site:deprovision": "sh infra/mvp/scripts/provision.sh deprovision",
+    "test:mvp": "sh infra/mvp/scripts/test.sh"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

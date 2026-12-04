@@ -1,10 +1,16 @@
 /**
  * The EmDash ContentStore adapter against a real EmDash (store contract seam).
- * Opt-in: needs the M0 spike stack (`pnpm spike:up`) or a copy of it.
+ * Opt-in, against one of two stacks:
  *
  *   EMDASH_CONTRACT=1 pnpm --filter engine test test/emdash-store.test.ts
+ *     the M0 spike stack (`pnpm spike:up`); settings below
+ *   EMDASH_CONTRACT=1 EMDASH_CONTRACT_STACK=mvp pnpm --filter engine test test/emdash-store.test.ts
+ *     the MVP stack's production site image (`pnpm mvp:up`), on two throwaway
+ *     sites: create contract-a.example and contract-b.example and run
+ *     `pnpm site:provision` for each (infra/mvp/README.md). Never BeMe: the
+ *     suite deletes every post on both sites.
  *
- * Settings (defaults match `pnpm spike:up`):
+ * Spike settings (defaults match `pnpm spike:up`):
  *   EMDASH_CONTRACT_ENV_FILE   spike .env with the site DB passwords (infra/spike/.env)
  *   EMDASH_CONTRACT_PG_PORT    spike Postgres on 127.0.0.1 (15432)
  *   EMDASH_CONTRACT_API        engine-internal listener (http://127.0.0.1:18088)
@@ -25,11 +31,55 @@ import { defineContentStoreContract } from "./contracts/content-store.contract.t
 import { sampleDraft } from "./fixtures.ts";
 
 const enabled = process.env.EMDASH_CONTRACT === "1";
+const mvp = process.env.EMDASH_CONTRACT_STACK === "mvp";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ENV_FILE = process.env.EMDASH_CONTRACT_ENV_FILE ?? path.resolve(here, "../../../infra/spike/.env");
-const PG_PORT = Number(process.env.EMDASH_CONTRACT_PG_PORT ?? 15432);
-const API = process.env.EMDASH_CONTRACT_API ?? "http://127.0.0.1:18088";
-const CLIENT = { a: process.env.EMDASH_CONTRACT_CLIENT_A ?? "http://127.0.0.1:18081", b: process.env.EMDASH_CONTRACT_CLIENT_B ?? "http://127.0.0.1:18082" };
+
+function readEnvFile(file: string): Record<string, string> {
+	return Object.fromEntries(
+		readFileSync(file, "utf8")
+			.split("\n")
+			.flatMap((l) => {
+				const m = /^\s*([A-Z0-9_]+)=(.*)$/.exec(l);
+				return m ? [[m[1]!, m[2]!.trim()]] : [];
+			}),
+	);
+}
+
+interface Target {
+	domain: string;
+	slug: string;
+	api: string;
+	client: string;
+	pg: pg.ClientConfig;
+}
+
+/** Where site "a" and site "b" live on the chosen stack. */
+function targets(): Record<"a" | "b", Target> {
+	if (mvp) {
+		const dir = path.resolve(here, "../../../infra/mvp");
+		const env = readEnvFile(path.join(dir, ".env"));
+		const reg = JSON.parse(readFileSync(path.join(dir, ".runtime/sites.json"), "utf8")) as { sites: Record<string, { port: number; dbName: string }> };
+		const one = (domain: string): Target => {
+			const slug = domain.replace(/[^a-z0-9]+/g, "-");
+			const r = reg.sites[slug];
+			if (!r) throw new Error(`${domain} is not provisioned on the MVP stack (pnpm site:provision ${domain})`);
+			return { domain, slug, api: `http://127.0.0.1:18303/s/${slug}`, client: `http://127.0.0.1:${r.port}`, pg: { host: "127.0.0.1", port: 18304, user: "postgres", password: env.POSTGRES_PASSWORD, database: r.dbName } };
+		};
+		return { a: one("contract-a.example"), b: one("contract-b.example") };
+	}
+	const env = readEnvFile(process.env.EMDASH_CONTRACT_ENV_FILE ?? path.resolve(here, "../../../infra/spike/.env"));
+	const port = Number(process.env.EMDASH_CONTRACT_PG_PORT ?? 15432);
+	const api = process.env.EMDASH_CONTRACT_API ?? "http://127.0.0.1:18088";
+	const client = { a: process.env.EMDASH_CONTRACT_CLIENT_A ?? "http://127.0.0.1:18081", b: process.env.EMDASH_CONTRACT_CLIENT_B ?? "http://127.0.0.1:18082" };
+	const one = (key: "a" | "b"): Target => ({
+		domain: `client-${key}.example`,
+		slug: key,
+		api: `${api}/s/${key}`,
+		client: client[key],
+		pg: { host: "127.0.0.1", port, user: `site_${key}`, database: `site_${key}`, password: env[`SITE_${key.toUpperCase()}_DB_PASSWORD`] },
+	});
+	return { a: one("a"), b: one("b") };
+}
 
 type Key = "a" | "b";
 const ROLE_AUTHOR = 30;
@@ -48,17 +98,12 @@ function ulid(): string {
 	return head + [...randomBytes(16)].map((b) => A[b % 32]).join("");
 }
 
+let T: Record<Key, Target> | null = null;
+const target = (key: Key) => (T ??= targets())[key];
+
 async function mintTokens(key: Key): Promise<{ author: string; admin: string }> {
-	const env = Object.fromEntries(
-		readFileSync(ENV_FILE, "utf8")
-			.split("\n")
-			.flatMap((l) => {
-				const m = /^\s*([A-Z0-9_]+)=(.*)$/.exec(l);
-				return m ? [[m[1]!, m[2]!.trim()]] : [];
-			}),
-	);
-	for (let i = 0; i < 60 && !(await fetch(`${CLIENT[key]}/blog/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 1000));
-	const client = new pg.Client({ host: "127.0.0.1", port: PG_PORT, user: `site_${key}`, database: `site_${key}`, password: env[`SITE_${key.toUpperCase()}_DB_PASSWORD`] });
+	for (let i = 0; i < 60 && !(await fetch(`${target(key).client}/blog/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 1000));
+	const client = new pg.Client(target(key).pg);
 	await client.connect();
 	try {
 		const user = async (email: string, role: number) =>
@@ -94,14 +139,14 @@ async function mintTokens(key: Key): Promise<{ author: string; admin: string }> 
 
 const site = (key: Key): Site => ({
 	id: randomUUID(),
-	slug: `client-${key}`,
-	profile: SiteProfileSchema.parse({ name: `Client ${key}`, domain: `client-${key}.example`, store: { kind: "emdash", baseUrl: `${API}/s/${key}` } }),
+	slug: target(key).slug,
+	profile: SiteProfileSchema.parse({ name: `Client ${key}`, domain: target(key).domain, store: { kind: "emdash", baseUrl: target(key).api } }),
 	createdAt: new Date().toISOString(),
 	updatedAt: new Date().toISOString(),
 });
 
 async function adminApi(key: Key, admin: string, method: string, p: string) {
-	const res = await fetch(`${API}/s/${key}/_emdash/api${p}`, { method, headers: { authorization: `Bearer ${admin}` } });
+	const res = await fetch(`${target(key).api}/_emdash/api${p}`, { method, headers: { authorization: `Bearer ${admin}` } });
 	return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
 
@@ -145,25 +190,32 @@ if (enabled) {
 			await expect(wrong.upsert(site("b"), DraftSchema.parse(sampleDraft(`wrong-token-${randomUUID().slice(0, 6)}`)))).rejects.toMatchObject({ code: "store_forbidden" });
 		});
 
-		it("a published post is served through the client proxy with the answer, FAQ and links", async () => {
+		it("a published post is served through the client proxy with the answer, FAQ, links and custom blocks", async () => {
 			const t = await getTokens();
 			const store = createEmDashStore({ token: async () => t.a.author });
 			const slug = `rendered-${randomUUID().slice(0, 8)}`;
 			const d = DraftSchema.parse({
 				...sampleDraft(slug, "Rendered post"),
 				faq: [{ question: "Is it server-rendered?", answer: "Yes, readable without JavaScript." }],
-				links: { internal: [{ href: "https://client-a.example/signup", anchor: "Sign up today" }], outbound: [] },
+				links: { internal: [{ href: `https://${target("a").domain}/signup`, anchor: "Sign up today" }], outbound: [] },
 			});
 			const { url } = await store.upsert(site("a"), d);
-			expect(url).toBe(`https://client-a.example/blog/${slug}`);
-			const page = await fetch(`${CLIENT.a}/blog/${slug}`);
+			expect(url).toBe(`https://${target("a").domain}/blog/${slug}`);
+			const page = await fetch(`${target("a").client}/blog/${slug}`);
 			expect(page.status).toBe(200);
 			const html = await page.text();
 			expect(html).toContain("Rendered post");
 			expect(html).toContain(d.answer);
 			expect(html).toContain("Is it server-rendered?");
-			expect(html).toContain('href="https://client-a.example/signup"');
+			expect(html).toMatch(/href="(?:https:\/\/[^"]+)?\/signup"/);
 			expect(html).toContain(`<link rel="canonical" href="${url}"`);
+			if (mvp) {
+				// The production theme renders the custom blocks and the sources list (CONTENT_MODEL.md).
+				expect(html).toContain("Key takeaways");
+				expect(html).toContain("One check-in a day.");
+				expect(html).toContain("10 seconds");
+				expect(html).toContain("https://example.com/");
+			}
 		});
 	});
 } else {

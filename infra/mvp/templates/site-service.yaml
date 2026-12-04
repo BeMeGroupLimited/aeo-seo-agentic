@@ -1,0 +1,32 @@
+# Template for one provisioned site's EmDash container. `pnpm site:provision`
+# fills the {{…}} values (JSON-quoted) into .runtime/sites.compose.yaml.
+# One image serves every site; the site is chosen by these env vars only.
+  site-{{slug}}:
+    image: localhost/aeo-site:mvp
+    pull_policy: never
+    restart: unless-stopped
+    # node as PID 1 ignores SIGTERM; a tiny init forwards it so stops are clean.
+    init: true
+    mem_limit: 384m
+    labels:
+      aeo.site: {{slug}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: {{dbRole}}
+      PGDATABASE: {{dbName}}
+      PGPASSWORD: {{dbPassword}}
+      EMDASH_SITE_URL: {{origin}}
+      SITE_PROFILE_JSON: {{profileJson}}
+      SITE_PROFILE_URL: {{profileUrl}}
+      SITE_PROFILE_TOKEN: {{profileToken}}
+      SITE_PROFILE_TTL_SECONDS: {{profileTtl}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/blog/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 120s

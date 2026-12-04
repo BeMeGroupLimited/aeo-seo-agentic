@@ -16,9 +16,20 @@ const leakyJob = defineJob({
 	},
 });
 
+const looseJob = defineJob({
+	name: "test-unconstrained",
+	description: "asks for JSON without constrained decoding",
+	schedule: null,
+	input: z.object({}),
+	async handler(ctx) {
+		const res = await ctx.model.call({ agent: "writer", system: "Answer.", messages: [{ role: "user", content: "loose" }], schema: z.object({ answer: z.string() }), constrained: false });
+		return res.output;
+	},
+});
+
 let t: TestEngine;
 beforeAll(async () => {
-	t = await createTestEngine({ jobs: [...testJobs, leakyJob], modelConfig: { defaultModel: "claude-sonnet-5-5", agents: { reviewer: "claude-opus-5-5" } } });
+	t = await createTestEngine({ jobs: [...testJobs, leakyJob, looseJob], modelConfig: { defaultModel: "claude-sonnet-5-5", agents: { reviewer: "claude-opus-5-5" } } });
 });
 afterAll(() => t.close());
 
@@ -26,6 +37,15 @@ let n = 0;
 const key = () => `m-${n++}`;
 
 describe("model router", () => {
+	it("without constrained decoding, sends the JSON Schema in the prompt and still validates the reply", async () => {
+		const site = await t.createSite();
+		t.model.script({ agent: "writer", when: "loose" }, ["{ not json", { answer: "ok" }]);
+		const { run } = await t.runJob({ name: looseJob.name, siteId: site.id, input: {}, idempotencyKey: key() });
+		expect(run).toMatchObject({ status: "succeeded", output: { answer: "ok" } });
+		const sent = t.model.calls.filter((c) => JSON.stringify(c.messages).includes("loose"));
+		expect(sent.every((c) => c.schema === undefined && c.system.includes('"answer"'))).toBe(true);
+	});
+
 	it("records tokens and cost on the run", async () => {
 		const site = await t.createSite();
 		t.model.script("writer", { answer: "Yes.", words: 1 });
