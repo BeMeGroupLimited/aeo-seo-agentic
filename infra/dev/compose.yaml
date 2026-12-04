@@ -25,6 +25,8 @@ x-engine: &engine
     REDIS_URL: redis://redis:6379
     ENGINE_MASTER_KEYS: ${ENGINE_MASTER_KEYS:?missing in infra/dev/.env}
     MODEL_DEFAULT: ${MODEL_DEFAULT:-claude-sonnet-5-5}
+    # Per-agent model overrides, e.g. {"writer":"claude-opus-5-5","reviser":"claude-opus-5-5"}.
+    MODEL_AGENTS: ${MODEL_AGENTS:-{}}
 
 services:
   postgres:
