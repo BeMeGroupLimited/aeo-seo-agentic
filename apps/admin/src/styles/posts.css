@@ -184,6 +184,11 @@
 	gap: var(--space-6);
 }
 
+/* A step is its name over its text; steps sit further apart than the two fields of one step. */
+.list-field-items:has(> .step-field) {
+	gap: var(--space-4);
+}
+
 .editor-section {
 	padding-top: var(--space-6);
 	border-top: var(--hairline) solid var(--color-hairline);
