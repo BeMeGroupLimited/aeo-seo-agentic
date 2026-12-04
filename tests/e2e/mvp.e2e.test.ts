@@ -11,7 +11,8 @@
 // (stand-in 18310) serves server-rendered HTML with the canonical on
 // https://bemeapp.ai, valid JSON-LD and a sitemap entry → one-click unpublish
 // makes it 404. Plus: a colour edit in the admin shows on the blog within the
-// profile TTL. BeMe's pause switch and daily cap are restored afterwards.
+// profile TTL. BeMe's pause switch, daily cap, theme and knowledge are
+// restored afterwards; one unpublished post per run stays in BeMe's records.
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,13 +30,16 @@ const ORIGIN = "https://bemeapp.ai";
 let eng: Awaited<ReturnType<typeof engine>>;
 let cookie = "";
 let beme: Site;
+/** Knowledge notes this run added; deleted afterwards so BeMe's demo knowledge stays clean. */
+const addedChunks: string[] = [];
 let restore: { paused: boolean; dailyCap: number; theme: Site["profile"]["theme"] };
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
 	const res = await fetch(`${API}${path}`, {
 		method: init.method ?? "GET",
-		headers: { cookie, ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
-		body: init.body === undefined ? undefined : JSON.stringify(init.body),
+		// Every mutating request sends JSON (the API's CSRF rule), even with no body.
+		headers: { cookie, ...(init.method && init.method !== "GET" ? { "content-type": "application/json" } : {}) },
+		body: init.body === undefined ? (init.method && init.method !== "GET" ? "{}" : undefined) : JSON.stringify(init.body),
 	});
 	const text = await res.text();
 	return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
@@ -94,6 +98,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	if (beme) {
+		for (const id of addedChunks) await api(`/api/sites/${beme.id}/knowledge/chunks/${id}`, { method: "DELETE" });
 		await api(`/api/sites/${beme.id}`, { method: "PATCH", body: { profile: { dailyCap: restore.dailyCap, theme: restore.theme } } });
 		if (restore.paused) await api(`/api/sites/${beme.id}/pause`, { method: "POST", body: {} });
 	}
@@ -117,6 +122,7 @@ describe("MVP: BeMe end to end on the fixture model", () => {
 		]) {
 			const note = await api(`/api/sites/${beme.id}/knowledge/notes`, { method: "POST", body: { text, title: `e2e ${tag}` } });
 			expect(note.status).toBe(201);
+			addedChunks.push(note.body.chunk.id);
 		}
 		// A research candidate to approve (research itself needs Claude and SERP data).
 		const query = `how do beme credits work e2e ${tag}`;

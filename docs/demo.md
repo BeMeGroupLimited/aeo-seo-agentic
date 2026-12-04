@@ -27,6 +27,8 @@ pnpm mvp:status                                 # everything green? BeMe "store 
 
 The first `pnpm mvp:up` prints the operator's `otpauth://` URI: add it to an authenticator app. `pnpm mvp:code` prints the current code if you have no app at hand. For a demo without codes, `pnpm mvp:admin` and use `http://127.0.0.1:18301/` with one-click dev login.
 
+What the first live run on 4 December 2026 showed (BeMe, real Claude, US$1.49 in all): onboarding about US$0.43, a small research pass US$0.50, each write with its five gates US$0.09 to US$0.19. Of three writes, the reviewer held two (6.5 and 7.5 out of 10, each with a specific critique), and the facts gate held two because claims cited ids that were not knowledge chunks (fixed since). So expect the held queue to have something in it; that is a good thing to show. The published example (`/blog/best-ai-chatbot-for-onlyfans-creators`) went live by an operator release from the held queue.
+
 Run the onboarding at least an hour before: it crawls bemeapp.ai, reads the code and drafts the brand pack (a few US cents of model spend). Research and a first write are also best done beforehand, so the live part only shows one fresh write.
 
 ## Click path
