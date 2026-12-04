@@ -121,7 +121,7 @@ describe("GET /api/sites/:id/store/status", () => {
 			const site = await t.createSite();
 			expect(await status(site.id)).toMatchObject({ status: "not_provisioned", baseUrl: null, hasToken: false });
 
-			await t.engine.sites.update(site.id, { store: { kind: "emdash", baseUrl: `http://127.0.0.1:${port}/s/x` } }, "test");
+			await t.engine.sites.update(site.id, { store: { kind: "emdash", baseUrl: `http://127.0.0.1:${port}/s/x`, viewBaseUrl: null } }, "test");
 			await t.engine.secrets.forSite(site.id).put("emdash-author-token", "ec_pat_bad");
 			expect(await status(site.id)).toMatchObject({ status: "unreachable", hasToken: true, detail: expect.stringContaining("401") });
 
@@ -130,7 +130,7 @@ describe("GET /api/sites/:id/store/status", () => {
 			expect(ok).toMatchObject({ status: "connected", detail: null });
 			expect(JSON.stringify(ok)).not.toContain("ec_pat_good");
 
-			await t.engine.sites.update(site.id, { store: { kind: "emdash", baseUrl: "http://127.0.0.1:1/s/x" } }, "test");
+			await t.engine.sites.update(site.id, { store: { kind: "emdash", baseUrl: "http://127.0.0.1:1/s/x", viewBaseUrl: null } }, "test");
 			expect(await status(site.id)).toMatchObject({ status: "unreachable", detail: expect.stringContaining("did not answer") });
 		} finally {
 			server.close();

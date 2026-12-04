@@ -393,8 +393,10 @@ export async function provision(ref: string, opts: { port?: number } = {}) {
 		await e.secrets.forSite(site.id).put(EMDASH_TOKEN_SECRET, token);
 
 		const baseUrl = `http://engine-edge:8001/s/${slug}`;
-		if (site.profile.store.baseUrl !== baseUrl) {
-			await e.sites.update(site.id, { store: { kind: "emdash", baseUrl } }, "system:provision");
+		// The admin's "View on site" opens the stand-in, which plays the client's domain locally.
+		const viewBaseUrl = `http://${HOST}:${entry.port}`;
+		if (site.profile.store.baseUrl !== baseUrl || site.profile.store.viewBaseUrl !== viewBaseUrl) {
+			await e.sites.update(site.id, { store: { kind: "emdash", baseUrl, viewBaseUrl } }, "system:provision");
 		}
 		await e.db.forSite(site.id).audit.write({ action: "site.store-provisioned", actor: "system:provision", subjectType: "site", subjectId: site.id, detail: { baseUrl, clientPort: entry.port } });
 
@@ -418,7 +420,7 @@ export async function deprovision(ref: string, opts: { purge?: boolean } = {}) {
 		await render(e.db, e.env);
 		compose(["up", "-d", "--wait", "client-proxy"]);
 		await e.secrets.forSite(site.id).delete(EMDASH_TOKEN_SECRET);
-		if (site.profile.store.baseUrl) await e.sites.update(site.id, { store: { kind: "emdash", baseUrl: null } }, "system:provision");
+		if (site.profile.store.baseUrl) await e.sites.update(site.id, { store: { kind: "emdash", baseUrl: null, viewBaseUrl: null } }, "system:provision");
 		const role = entry?.dbRole ?? `site_${site.slug.replace(/-/g, "_")}`;
 		if (opts.purge) {
 			const admin = new pg.Client({ connectionString: pgUrl(e.env, "postgres") });
