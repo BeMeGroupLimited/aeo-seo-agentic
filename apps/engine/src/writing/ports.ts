@@ -8,6 +8,7 @@
 import type { DraftTemplate } from "@aeo/contracts";
 import { DRAFT_TEMPLATES } from "@aeo/contracts";
 import { nextFromBacklog } from "../approval/index.ts";
+import { knowledgePorts, retrieve, similarity } from "../knowledge/index.ts";
 import type { SiteScope } from "../db/scoped.ts";
 
 export type ChunkSource = "human" | "code" | "crawl" | "agent";
@@ -147,8 +148,30 @@ export const shingleSimilarity: Similarity = {
 	},
 };
 
+/** Evidence from the knowledge module: embedding retrieval with the trust order; agent learnings never count. */
+export const knowledgeEvidence: Evidence = {
+	async retrieve(scope, query, opts) {
+		const rows = await retrieve(scope, query, { k: opts.k, evidenceOnly: opts.evidenceOnly });
+		return rows.map((r) => ({ id: r.id, source: r.source as ChunkSource, text: r.text, sourceRef: r.sourceRef ?? null, evidential: r.evidential }));
+	},
+	byIds: textMatchEvidence.byIds,
+};
+
+/**
+ * Originality by embedding cosine similarity (knowledge module). The hash
+ * embedder used under tests is not semantic, so with it this falls back to
+ * word-shingle Jaccard, which the gate thresholds were calibrated on.
+ */
+export const embeddingSimilarity: Similarity = {
+	async rank(scope, text, candidates) {
+		if (knowledgePorts().embedder.id.startsWith("hash")) return shingleSimilarity.rank(scope, text, candidates);
+		const sims = await similarity(scope, text, candidates.map((c) => c.text));
+		return candidates.map((c, i) => ({ id: c.id, similarity: sims[i] ?? 0 })).sort((a, b) => b.similarity - a.similarity);
+	},
+};
+
 export const defaultContentPorts: ContentPorts = {
-	evidence: textMatchEvidence,
+	evidence: knowledgeEvidence,
 	backlog: approvalBacklog,
-	similarity: shingleSimilarity,
+	similarity: embeddingSimilarity,
 };
