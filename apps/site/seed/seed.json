@@ -1,0 +1,78 @@
+{
+	"$schema": "https://emdashcms.com/seed.schema.json",
+	"version": "1",
+	"meta": {
+		"name": "AEO/SEO engine posts",
+		"description": "The posts collection every client site uses. Contract: apps/site/CONTENT_MODEL.md."
+	},
+	"collections": [
+		{
+			"slug": "posts",
+			"label": "Posts",
+			"labelSingular": "Post",
+			"urlPattern": "/{slug}",
+			"titleField": "title",
+			"supports": ["drafts", "revisions", "seo"],
+			"fields": [
+				{ "slug": "title", "label": "Title", "type": "string", "required": true, "validation": { "maxLength": 120 } },
+				{
+					"slug": "template",
+					"label": "Template",
+					"type": "select",
+					"required": true,
+					"indexed": true,
+					"defaultValue": "answer",
+					"validation": { "options": ["answer", "compare", "howto", "glossary", "best", "stats"] }
+				},
+				{
+					"slug": "answer",
+					"label": "Answer",
+					"type": "text",
+					"required": true,
+					"validation": { "minLength": 1, "maxLength": 600 }
+				},
+				{ "slug": "body", "label": "Body", "type": "portableText" },
+				{
+					"slug": "faq",
+					"label": "FAQ",
+					"type": "repeater",
+					"validation": {
+						"minItems": 0,
+						"maxItems": 12,
+						"subFields": [
+							{ "slug": "question", "label": "Question", "type": "string", "required": true },
+							{ "slug": "answer", "label": "Answer", "type": "text", "required": true }
+						]
+					}
+				},
+				{
+					"slug": "sources",
+					"label": "Sources",
+					"type": "repeater",
+					"validation": {
+						"minItems": 0,
+						"maxItems": 20,
+						"subFields": [
+							{ "slug": "title", "label": "Title", "type": "string", "required": true },
+							{ "slug": "url", "label": "URL", "type": "url", "required": true },
+							{ "slug": "publisher", "label": "Publisher", "type": "string" }
+						]
+					}
+				},
+				{
+					"slug": "cta",
+					"label": "Call to action",
+					"type": "string",
+					"validation": { "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" }
+				},
+				{ "slug": "last_updated", "label": "Last updated", "type": "datetime" },
+				{
+					"slug": "json_ld_types",
+					"label": "JSON-LD types",
+					"type": "multiSelect",
+					"validation": { "options": ["FAQPage", "HowTo", "DefinedTerm", "ItemList"] }
+				}
+			]
+		}
+	]
+}
