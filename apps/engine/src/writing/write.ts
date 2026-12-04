@@ -3,7 +3,7 @@
  * then queue `check-and-publish`. Each step moves the post one state
  * (approved → briefed → drafted), so a failed run resumes where it stopped.
  */
-import { DraftSchema, type Brief, type Draft, type DraftTemplate, type SiteProfile } from "@aeo/contracts";
+import { ctaIds, DraftSchema, type Block, type Brief, type Draft, type DraftTemplate, type SiteProfile } from "@aeo/contracts";
 import { z } from "zod";
 import { localDate } from "../clock.ts";
 import type { PostRecord } from "../db/repos/posts.ts";
@@ -31,13 +31,35 @@ export const BriefModelSchema = z.object({
 });
 
 const JSON_LD_HINT: Record<DraftTemplate, string> = {
-	answer: '["Article", "FAQPage"] (FAQPage only when the FAQ has items)',
-	compare: '["Article"] plus "FAQPage" when the FAQ has items',
-	howto: '["HowTo"] plus "FAQPage" when the FAQ has items',
-	glossary: '["DefinedTerm", "Article"]',
-	best: '["ItemList", "Article"]',
-	stats: '["Article", "Dataset"]',
+	answer: '["Article", "FAQPage"]',
+	compare: '["Article", "FAQPage"]',
+	howto: '["HowTo", "FAQPage"]',
+	glossary: '["DefinedTerm", "Article", "FAQPage"]',
+	best: '["ItemList", "Article", "FAQPage"]',
+	stats: '["Article", "FAQPage"]',
 };
+
+/** The structure each template carries, as custom blocks the reader theme renders (apps/site/CONTENT_MODEL.md). */
+const TEMPLATE_GUIDE: Record<DraftTemplate, string> = {
+	answer:
+		'Template "answer": paragraphs under clear headings. Add one {"type":"callout","tone":"takeaway","points":[...]} block with 2 to 4 key takeaways near the top.',
+	compare:
+		'Template "compare": include exactly one {"type":"comparison","items":[...],"rows":[{"feature":"...","values":[...]}],"verdict":"..."} block. "items" are the 2 to 4 things compared; every row has one value per item, in the same order. Then explain the differences in paragraphs.',
+	howto:
+		'Template "howto": include exactly one {"type":"steps","items":[{"name":"...","text":"..."}]} block with 3 to 10 steps in order; each name is a short imperative ("Open Settings"), each text says exactly what to do. Add "totalTime" (ISO 8601, e.g. "PT10M") only when the knowledge states it.',
+	glossary:
+		'Template "glossary": open the first section with one {"type":"definition","term":"...","text":"...","aliases":[...]} block that defines the term in one or two sentences, then explain context and examples in paragraphs.',
+	best:
+		'Template "best": include exactly one {"type":"rankedList","items":[{"name":"...","text":"...","bestFor":"..."}]} block with 3 to 10 picks, best first. An item "url" may only be one of the internal link targets or a page on an allowed outbound domain.',
+	stats:
+		'Template "stats": include at least 3 {"type":"stat","value":"...","label":"...","source":{"title":"...","url":"..."}} blocks. Every figure comes from the knowledge chunks, is also listed in "claims", and its source URL is a page on the site\'s own domain or an allowed outbound domain (use the chunk\'s source page when it has one). Never a figure without a source.',
+};
+
+/** The site's calls to action as the writer may reference them (`cta`, cta blocks). */
+function ctaList(p: SiteProfile): { id: string; label: string }[] {
+	const ids = ctaIds(p.callsToAction);
+	return p.callsToAction.map((c, i) => ({ id: ids[i]!, label: c.label }));
+}
 
 interface LinkTarget {
 	href: string;
@@ -62,7 +84,7 @@ async function internalLinkTargets(ctx: JobContext, selfId?: string): Promise<Li
 
 function evidenceBlock(chunks: EvidenceChunk[]): string {
 	if (chunks.length === 0) return "(no knowledge chunks found)";
-	return chunks.map((c) => untrusted(`knowledge:${c.source}:${c.id}`, `chunk id: ${c.id}\nsource: ${c.source}\n${c.text}`)).join("\n\n");
+	return chunks.map((c) => untrusted(`knowledge:${c.source}:${c.id}`, `chunk id: ${c.id}\nsource: ${c.source}${c.sourceRef && /^https?:\/\//.test(c.sourceRef) ? `\nsource page: ${c.sourceRef}` : ""}\n${c.text}`)).join("\n\n");
 }
 
 function siteRules(p: SiteProfile): string {
@@ -71,6 +93,7 @@ function siteRules(p: SiteProfile): string {
 		`Allowed outbound domains: ${p.allowedOutboundDomains.length ? p.allowedOutboundDomains.join(", ") : "none (no outbound links)"}.`,
 		`Forbidden claims: ${p.forbiddenClaims.length ? p.forbiddenClaims.map((c) => JSON.stringify(c)).join("; ") : "none"}.`,
 		`Forbidden topics: ${p.forbiddenTopics.length ? p.forbiddenTopics.map((c) => JSON.stringify(c)).join("; ") : "none"}.`,
+		`Calls to action (id: label): ${ctaList(p).length ? ctaList(p).map((c) => `${c.id}: ${JSON.stringify(c.label)}`).join("; ") : "none"}.`,
 	].join("\n");
 }
 
@@ -126,15 +149,50 @@ export function sanitizeLinks(draft: Draft, profile: SiteProfile): { draft: Draf
 	const internal: Draft["links"]["internal"] = [];
 	const outbound: Draft["links"]["outbound"] = [];
 	const seen = new Set<string>();
+	const reasonOf = (kind: string) => (kind === "invalid" ? "invalid_url" : "domain_not_allowed");
 	for (const l of [...draft.links.internal, ...draft.links.outbound]) {
 		if (seen.has(l.href)) continue;
 		seen.add(l.href);
 		const kind = classifyLink(l.href, profile);
 		if (kind === "internal") internal.push(l);
 		else if (kind === "allowed") outbound.push(l);
-		else stripped.push({ href: l.href, reason: kind === "invalid" ? "invalid_url" : "domain_not_allowed" });
+		else stripped.push({ href: l.href, reason: reasonOf(kind) });
 	}
-	return { draft: { ...draft, links: { internal, outbound } }, stripped };
+	// Ranked-list item links and cited sources follow the same allowlist.
+	const sources = draft.sources.filter((src) => {
+		const kind = classifyLink(src.url, profile);
+		if (kind === "internal" || kind === "allowed") return true;
+		stripped.push({ href: src.url, reason: reasonOf(kind) });
+		return false;
+	});
+	// CTA references must name one of the site's CTAs; unknown ones are dropped (the theme falls back to the first CTA).
+	const ids = new Set(ctaIds(profile.callsToAction));
+	const cta = draft.cta && ids.has(draft.cta) ? draft.cta : null;
+	if (draft.cta && !cta) stripped.push({ href: `cta:${draft.cta}`, reason: "cta_unknown" });
+	const sections = draft.sections.map((sec) => ({
+		...sec,
+		blocks: sec.blocks.flatMap((b): Block[] => {
+			if (b.type === "cta" && !ids.has(b.ctaId)) {
+				stripped.push({ href: `cta:${b.ctaId}`, reason: "cta_unknown" });
+				return [];
+			}
+			if (b.type !== "rankedList") return [b];
+			return [
+				{
+					...b,
+					items: b.items.map((item) => {
+						if (!item.url) return item;
+						const kind = classifyLink(item.url, profile);
+						if (kind === "internal" || kind === "allowed") return item;
+						stripped.push({ href: item.url, reason: reasonOf(kind) });
+						const { url: _url, ...rest } = item;
+						return rest;
+					}),
+				},
+			];
+		}),
+	}));
+	return { draft: { ...draft, sections, sources, cta, links: { internal, outbound } }, stripped };
 }
 
 async function uniqueSlug(ctx: JobContext, slug: string, postId: string): Promise<string> {
@@ -155,8 +213,12 @@ async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, po
 		`- "links.internal": at least ${g.minInternalLinks} links, chosen only from the internal link targets given. Use the href exactly as given.`,
 		`- "links.outbound": only to the allowed outbound domains; leave it empty when none are allowed.`,
 		`- Never state a forbidden claim or discuss a forbidden topic.`,
-		`- "slug" is lowercase words joined by single dashes. "jsonLdTypes" for this template: ${JSON_LD_HINT[brief.template]}.`,
-		`- Tables go in "tables" and are placed with a {"type":"table","tableIndex":n} block.`,
+		`- "slug" is lowercase words joined by single dashes. "jsonLdTypes" for this template: ${JSON_LD_HINT[brief.template]}; leave out "FAQPage" when the FAQ is empty.`,
+		`- ${TEMPLATE_GUIDE[brief.template]}`,
+		`- Plain tables use a {"type":"dataTable","columns":[...],"rows":[[...]]} block. An inline {"type":"cta","ctaId":"..."} block may appear once, mid-post, when it helps the reader.`,
+		`- "sources": the public pages the post relies on ({"title","url","publisher"}), only on the site's own domain or an allowed outbound domain; take them from the knowledge chunks' source pages.`,
+		`- "cta": the id of the call to action that fits this reader best, from the list given (null when none is given).`,
+		`- All text is plain text: no Markdown, no HTML.`,
 		"Plain, specific, helpful writing. No hype, no filler.",
 		UNTRUSTED_DATA_RULE,
 	].join("\n");

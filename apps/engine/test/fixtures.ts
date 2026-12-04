@@ -2,7 +2,7 @@ import type { DraftInput } from "@aeo/contracts";
 import { z } from "zod";
 import { defineJob } from "../src/jobs/types.ts";
 
-/** A small valid draft for store and publishing tests. */
+/** A small valid draft for store and publishing tests, with a few of the reader theme's custom blocks. */
 export function sampleDraft(slug = "what-is-beme", title = "What is BeMe?"): DraftInput {
 	return {
 		template: "answer",
@@ -10,7 +10,20 @@ export function sampleDraft(slug = "what-is-beme", title = "What is BeMe?"): Dra
 		title,
 		meta: { description: "A short answer." },
 		answer: "BeMe is an app that helps people build habits. It pairs short daily check-ins with reminders and progress views so users can see change over time and stay on track without much effort each day.",
-		sections: [{ heading: "How it works", blocks: [{ type: "paragraph", text: "Daily check-ins." }] }],
+		sections: [
+			{
+				heading: "How it works",
+				blocks: [
+					{ type: "paragraph", text: "Daily check-ins." },
+					{ type: "callout", tone: "takeaway", points: ["One check-in a day.", "Weekly trends show progress."] },
+					{ type: "dataTable", columns: ["Step", "Time"], rows: [["Check in", "10 seconds"]] },
+				],
+			},
+		],
+		faq: [{ question: "Is it free to start?", answer: "Yes." }],
+		sources: [{ title: "Home page", url: "https://example.com/", publisher: "Example" }],
+		cta: "signup",
+		jsonLdTypes: ["Article", "FAQPage"],
 	};
 }
 

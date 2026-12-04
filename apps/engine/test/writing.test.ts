@@ -532,3 +532,90 @@ describe("digest", () => {
 		expect((await t.db.forSite(w.site.id).audit.list({ action: "digest.daily" }))[0]).toMatchObject({ runId: run.id });
 	});
 });
+
+describe("templates carry their own structure", () => {
+	const steps = { type: "steps" as const, items: [{ name: "Pick one habit", text: "Choose one small action." }, { name: "Check in daily", text: "Log it once a day." }] };
+
+	it("a howto with a steps block publishes; the store gets the steps, sources and CTA", async () => {
+		const w = await world();
+		const scope = t.db.forSite(w.site.id);
+		await scope.keywords.reject((await scope.keywords.list())[0]!.id, new Date());
+		const kw = await scope.keywords.create({ question: "how to build a daily habit step by step", template: "howto" });
+		await scope.keywords.approve(kw.id, new Date());
+		scriptAll(
+			w,
+			draft(w, {
+				template: "howto",
+				jsonLdTypes: ["HowTo", "FAQPage"],
+				sections: [{ heading: "Build the habit step by step", blocks: [steps, { type: "cta", ctaId: "pricing" }] }],
+				sources: [{ title: "Features", url: w.cta[2]! }],
+				cta: "sign-up",
+			}),
+		);
+		await write(w.site);
+		const post = await onlyPost(w.site);
+		const stored = t.store.get(w.site, post.storeId ?? "")?.draft;
+		if (post.state !== "published") throw new Error(JSON.stringify(await failing(w.site, post.id)));
+		expect(stored?.sections[0]!.blocks.map((b) => b.type)).toEqual(expect.arrayContaining(["steps", "cta"]));
+		expect(stored?.cta).toBe("sign-up");
+		expect(stored?.sources).toHaveLength(1);
+	});
+
+	it("a compare post without a comparison block is held", async () => {
+		const w = await world();
+		const scope = t.db.forSite(w.site.id);
+		const kw = (await scope.keywords.list())[0]!;
+		await scope.keywords.reject(kw.id, new Date());
+		const compare = await scope.keywords.create({ question: "daily vs weekly habit tracking", template: "compare" });
+		await scope.keywords.approve(compare.id, new Date());
+		scriptAll(w, draft(w, { template: "compare" }));
+		await write(w.site);
+		const f = await failing(w.site, (await onlyPost(w.site)).id);
+		expect(f.map((x) => x.gate)).toEqual(["structure"]);
+		expect(f[0]!.reasons).toEqual([expect.objectContaining({ code: "template_block_missing", detail: { template: "compare", block: "comparison" } })]);
+	});
+
+	it("a stat whose source is off the allowlist fails the structure gate", async () => {
+		const w = await world();
+		const scope = t.db.forSite(w.site.id);
+		await scope.keywords.reject((await scope.keywords.list())[0]!.id, new Date());
+		const kw = await scope.keywords.create({ question: "habit tracking statistics", template: "stats" });
+		await scope.keywords.approve(kw.id, new Date());
+		const stat = (value: string, url: string) => ({ type: "stat" as const, value, label: `Figure ${value}`, source: { title: "Source", url } });
+		scriptAll(
+			w,
+			draft(w, {
+				template: "stats",
+				sections: [{ heading: "The numbers", blocks: [stat("10 s", w.cta[0]!), stat("7 days", "https://www.who.int/x"), stat("90%", "https://stats.evil.example/made-up")] }],
+			}),
+		);
+		await write(w.site);
+		const f = await failing(w.site, (await onlyPost(w.site)).id);
+		expect(f.map((x) => x.gate)).toEqual(["structure"]);
+		expect(f[0]!.reasons).toEqual([expect.objectContaining({ code: "stat_source_not_allowed", detail: expect.objectContaining({ value: "90%", href: "https://stats.evil.example/made-up" }) })]);
+	});
+
+	it("drops sources, ranked-item links and CTA ids the site does not allow", async () => {
+		const w = await world();
+		scriptAll(
+			w,
+			draft(w, {
+				sources: [{ title: "WHO", url: "https://www.who.int/a" }, { title: "Spam", url: "https://evil.example/s" }],
+				cta: "no-such-cta",
+				sections: [
+					{ heading: "Picks", blocks: [{ type: "rankedList", items: [{ name: "A", text: "First.", url: "https://evil.example/a" }, { name: "B", text: "Second.", url: w.cta[1]! }] }, { type: "cta", ctaId: "nope" }] },
+				],
+			}),
+		);
+		await write(w.site);
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		const stored = t.store.get(w.site, post.storeId!)!.draft;
+		expect(stored.sources.map((s) => s.url)).toEqual(["https://www.who.int/a"]);
+		expect(stored.cta).toBeNull();
+		const blocks = stored.sections[0]!.blocks;
+		expect(blocks.map((b) => b.type)).toEqual(["rankedList"]);
+		expect(blocks[0]).toMatchObject({ items: [{ name: "A" }, { name: "B", url: w.cta[1] }] });
+		expect((blocks[0] as { items: { url?: string }[] }).items[0]!.url).toBeUndefined();
+	});
+});
