@@ -11,6 +11,7 @@ One image serves every site. What makes a site's blog look like its client's own
 |---|---|---|
 | `SITE_PROFILE_JSON` | yes | The profile as one JSON object. The engine sets it when it provisions the site container. |
 | `SITE_PROFILE_URL` | no | An engine-internal endpoint that returns the same JSON. Fetched at most once per TTL. If the fetch fails or the JSON is invalid, the site keeps the last good profile (at first, the env value) and logs a warning, so a broken admin edit never takes a blog down. |
+| `SITE_PROFILE_TOKEN` | no | Sent as `Authorization: Bearer …` to `SITE_PROFILE_URL`. The engine's endpoint (`GET /internal/sites/{id}/site-profile`) requires the site's own internal token; provisioning sets it. |
 | `SITE_PROFILE_TTL_SECONDS` | no | Refresh interval for `SITE_PROFILE_URL`. Default `60`. |
 | `EMDASH_SITE_URL` | yes | The client's public origin. Canonical URLs, JSON-LD and the sitemap come from it, never from request headers. Its host must equal the profile's `domain`. |
 

@@ -249,6 +249,16 @@ export function keywordsRepo(ex: Executor, siteId: string) {
 			});
 		},
 
+		/** Take a specific approved keyword off the backlog (the writer wrote it by id). No-op unless approved. */
+		async markTaken(id: string, takenBy: string, now: Date): Promise<Keyword> {
+			return ex.transaction(async (tx) => {
+				const current = await lock(tx, id);
+				if (current.status !== "approved") return toKeyword(current);
+				const [row] = await tx.update(keywords).set({ status: "used", takenAt: now, takenBy, updatedAt: now }).where(mine(id)).returning();
+				return toKeyword(row!);
+			});
+		},
+
 		/** Put a taken keyword back (the writer failed before it produced anything). It keeps its place in the backlog. */
 		async release(id: string, now: Date): Promise<Keyword> {
 			return ex.transaction(async (tx) => {

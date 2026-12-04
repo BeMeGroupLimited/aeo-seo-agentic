@@ -33,6 +33,8 @@ export interface EngineOptions {
 	trustProxy?: boolean;
 	auth?: Partial<AuthConfig>;
 	log?: (message: string, data?: Record<string, unknown>) => void;
+	/** ENGINE_INTERNAL_KEY: signs the per-site tokens for /internal/* (site containers' live profile). */
+	internalKey?: string | null;
 }
 
 export function createEngine(opts: EngineOptions) {
@@ -61,6 +63,7 @@ export function createEngine(opts: EngineOptions) {
 		devLogin: opts.devLogin ?? false,
 		cookieSecure: opts.cookieSecure ?? "auto",
 		trustProxy: opts.trustProxy ?? false,
+		internalKey: opts.internalKey ?? null,
 		log,
 	});
 

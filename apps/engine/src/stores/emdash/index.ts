@@ -14,9 +14,9 @@
 import { canonicalUrl, type Draft, type Site } from "@aeo/contracts";
 import { StoreError } from "../../errors.ts";
 import type { ContentStore, PostRef } from "../content-store.ts";
-import { m0SeedMapping, type DraftToStoreMapping } from "./mapping.ts";
+import { contentModelMapping, type DraftToStoreMapping } from "./mapping.ts";
 
-export { m0SeedMapping, toPortableText, type DraftToStoreMapping, type StoreEntry } from "./mapping.ts";
+export { contentModelMapping, toPortableText, type DraftToStoreMapping, type StoreEntry } from "./mapping.ts";
 
 export const EMDASH_TOKEN_SECRET = "emdash-author-token";
 
@@ -37,7 +37,7 @@ interface Item {
 }
 
 export function createEmDashStore(opts: EmDashStoreOptions): ContentStore {
-	const mapping = opts.mapping ?? m0SeedMapping;
+	const mapping = opts.mapping ?? contentModelMapping;
 	const doFetch = opts.fetch ?? fetch;
 	const timeoutMs = opts.timeoutMs ?? 20_000;
 

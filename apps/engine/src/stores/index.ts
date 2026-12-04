@@ -14,7 +14,7 @@ export { createMemoryStore, type MemoryStore } from "./memory.ts";
 /** Picks the store for a site. Adapters get the site's secrets (e.g. its EmDash Author token). */
 export type StoreResolver = (site: Site, secrets: SiteSecrets) => ContentStore;
 
-export { createEmDashStore, EMDASH_TOKEN_SECRET, m0SeedMapping, type DraftToStoreMapping } from "./emdash/index.ts";
+export { createEmDashStore, EMDASH_TOKEN_SECRET, contentModelMapping, type DraftToStoreMapping } from "./emdash/index.ts";
 
 export const defaultStoreResolver: StoreResolver = (site, secrets) => {
 	switch (site.profile.store.kind) {

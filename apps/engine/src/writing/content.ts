@@ -3,7 +3,7 @@
  * brief and draft sit in `posts.content`, a draft's plain text, and how links
  * are classified against the site profile.
  */
-import { BriefSchema, DraftSchema, type Brief, type Draft, type SiteProfile } from "@aeo/contracts";
+import { BriefSchema, DraftSchema, type Block, type Brief, type Draft, type SiteProfile } from "@aeo/contracts";
 import type { PostRecord } from "../db/repos/posts.ts";
 
 /** Shape of `posts.content`. */
@@ -27,19 +27,50 @@ export function draftOf(post: PostRecord): Draft | null {
 	return r.success ? r.data : null;
 }
 
+/** The plain text of one block (what a reader sees). */
+export function blockText(b: Block): string[] {
+	switch (b.type) {
+		case "paragraph":
+		case "heading":
+		case "quote":
+			return [b.text];
+		case "list":
+			return b.items;
+		case "table":
+		case "cta":
+			return [];
+		case "dataTable":
+			return [b.caption ?? "", ...b.columns, ...b.rows.flat()];
+		case "callout":
+			return [b.title ?? "", b.text ?? "", ...(b.points ?? [])];
+		case "steps":
+			return [b.title ?? "", ...b.items.flatMap((i) => [i.name, i.text])];
+		case "comparison":
+			return [b.caption ?? "", ...b.items, ...b.rows.flatMap((r) => [r.feature, ...r.values]), b.verdict ?? ""];
+		case "definition":
+			return [b.term, b.text, ...(b.aliases ?? [])];
+		case "rankedList":
+			return [b.title ?? "", ...b.items.flatMap((i) => [i.name, i.text, i.bestFor ?? ""])];
+		case "stat":
+			return [`${b.value} ${b.label}`];
+	}
+}
+
 /** Everything a reader sees, as plain text (for similarity and rule matching). */
 export function draftText(d: Draft): string {
 	const parts: string[] = [d.title, d.meta.description, d.answer];
 	for (const s of d.sections) {
 		parts.push(s.heading);
-		for (const b of s.blocks) {
-			if (b.type === "paragraph" || b.type === "heading" || b.type === "quote") parts.push(b.text);
-			else if (b.type === "list") parts.push(...b.items);
-		}
+		for (const b of s.blocks) parts.push(...blockText(b));
 	}
 	for (const f of d.faq) parts.push(f.question, f.answer);
 	for (const t of d.tables) parts.push(t.caption, ...t.columns, ...t.rows.flat());
-	return parts.join("\n");
+	return parts.filter(Boolean).join("\n");
+}
+
+/** Every block of a draft, in reading order. */
+export function draftBlocks(d: Draft): Block[] {
+	return d.sections.flatMap((s) => s.blocks);
 }
 
 export function wordCount(text: string): number {
