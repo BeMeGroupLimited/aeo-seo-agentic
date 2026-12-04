@@ -1,6 +1,7 @@
 import { KeywordSchema, type Keyword, type ResearchRunOutput } from "@aeo/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as approval from "../src/approval/index.ts";
+import { DISCOVER_MARKER } from "../src/research/prompts.ts";
 import { byQuestion, fakeWebhook, questions, scriptResearch, type FakeQuestion } from "./research-fixtures.ts";
 import { createTestEngine, type TestEngine } from "./harness.ts";
 
@@ -177,6 +178,24 @@ describe("research job", () => {
 		const res = await runResearch(site.id);
 		expect(output(res).candidates).toBeGreaterThanOrEqual(15);
 		expect(output(res).candidates).toBeLessThanOrEqual(25);
+	});
+
+	it("still finds questions when a call reaches its search cap (the live empty-batch bug)", async () => {
+		// The real API, as seen on 2026-12-04: with dynamic filtering the model batches its searches in a code
+		// cell, the cell dies at max_uses and every result is lost, so discovery answers with no questions.
+		// Searches called directly keep each result in context. This fake behaves the same way.
+		const site = await t.createSite();
+		scriptResearch(t, site, []); // the web check; discovery is scripted below
+		const found = { questions: questions(30, 3) };
+		t.model.script({ agent: "researcher", when: DISCOVER_MARKER }, (req) => {
+			const search = req.tools?.find((tool) => "name" in tool && tool.name === "web_search") as { allowed_callers?: string[] } | undefined;
+			const viaCodeCell = !search?.allowed_callers || search.allowed_callers.some((c) => c !== "direct");
+			return viaCodeCell ? { questions: [] } : found;
+		});
+		const res = await runResearch(site.id);
+		expect(res.run.status).toBe("succeeded");
+		expect(output(res).discovered).toBeGreaterThan(0);
+		expect(output(res).candidates).toBeGreaterThanOrEqual(15);
 	});
 });
 
