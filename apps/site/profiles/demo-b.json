@@ -1,0 +1,43 @@
+{
+	"siteName": "Northwind Ledger",
+	"domain": "client-b.example",
+	"path": "/blog",
+	"language": "en",
+	"blog": {
+		"title": "Journal",
+		"description": "Sample site B: a neutral second look, served by the same image."
+	},
+	"logo": { "text": "Northwind Ledger" },
+	"colors": {
+		"background": "#fbfaf7",
+		"text": "#1d2b26",
+		"accent": "#1f6f5c",
+		"muted": "#56635e",
+		"surface": "#eef1ec"
+	},
+	"fonts": {
+		"heading": "serif",
+		"headingWeight": 400
+	},
+	"header": [
+		{ "label": "Product", "href": "/product" },
+		{ "label": "Pricing", "href": "/pricing" }
+	],
+	"footer": [
+		{
+			"links": [
+				{ "label": "Privacy", "href": "/privacy" },
+				{ "label": "Terms", "href": "/terms" }
+			]
+		}
+	],
+	"ctas": [
+		{
+			"id": "trial",
+			"label": "Start a free trial",
+			"href": "/signup",
+			"title": "Try Northwind Ledger",
+			"text": "Sample call to action for site B."
+		}
+	]
+}
