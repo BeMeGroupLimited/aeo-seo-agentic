@@ -1,0 +1,67 @@
+---
+// One route renders all six templates. Every post reads in the same order:
+// title, the direct answer, the body (which carries the template's structure:
+// steps, comparison, definition, ranked list or stats), FAQ, sources and the
+// call to action. The template also picks the JSON-LD types.
+import { decodeSlug, getEmDashEntry } from "emdash";
+import Base from "../layouts/Base.astro";
+import CtaPanel from "../components/CtaPanel.astro";
+import Faq from "../components/Faq.astro";
+import NotFound from "../components/NotFound.astro";
+import PostBody from "../components/PostBody.astro";
+import Sources from "../components/Sources.astro";
+import { toPostView } from "../lib/content-model";
+import { formatDate } from "../lib/format";
+import { getSiteProfile } from "../lib/profile";
+import { jsonLd, publicUrl, sitePath } from "../lib/site";
+import { graphDocument, postGraph } from "../lib/structured-data";
+
+const profile = await getSiteProfile();
+const slug = decodeSlug(Astro.params.slug);
+const result = slug ? await getEmDashEntry("posts", slug) : null;
+if (result?.error) throw result.error;
+const entry = result?.entry ?? null;
+const post = entry ? toPostView({ id: entry.id, data: entry.data as Record<string, unknown> }) : null;
+if (!post) Astro.response.status = 404;
+
+const canonical = post ? publicUrl(`/${post.slug}`) : null;
+const cta = post ? (profile.ctas.find((item) => item.id === post.ctaId) ?? profile.ctas[0]) : undefined;
+const updated = post?.updatedAt ?? post?.publishedAt ?? null;
+---
+
+{
+	post ? (
+		<Base
+			profile={profile}
+			title={post.seo.title ?? post.title}
+			description={post.seo.description ?? post.answer}
+			canonical={canonical}
+			ogType="article"
+			robots={post.seo.noIndex ? "noindex, follow" : undefined}
+			jsonLd={jsonLd(graphDocument(postGraph(post, profile)))}
+			publishedTime={post.publishedAt}
+			modifiedTime={post.updatedAt}
+		>
+			<article class:list={["post", `post--${post.template}`]}>
+				<header class="post__header">
+					<nav class="breadcrumb" aria-label="Breadcrumb">
+						<a href={sitePath("/")}>{profile.blog.title}</a>
+					</nav>
+					<h1>{post.title}</h1>
+					{updated && (
+						<p class="post__meta">
+							Updated <time datetime={updated.toISOString()}>{formatDate(updated, profile.language)}</time>
+						</p>
+					)}
+				</header>
+				{post.answer && <p class="answer">{post.answer}</p>}
+				<PostBody value={post.body} />
+				<Faq items={post.faq} />
+				<Sources items={post.sources} />
+				{cta && <CtaPanel cta={cta} />}
+			</article>
+		</Base>
+	) : (
+		<NotFound profile={profile} />
+	)
+}

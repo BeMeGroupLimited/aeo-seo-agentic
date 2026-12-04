@@ -9,7 +9,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["tests/**/*.ts", "vitest.*.ts"]
+  "include": ["tests/**/*.ts", "vitest.*.ts", "infra/demo/scripts/**/*.ts"]
 }

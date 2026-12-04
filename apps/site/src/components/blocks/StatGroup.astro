@@ -1,0 +1,25 @@
+---
+import type { StatGroupBlock } from "../../lib/content-model";
+
+interface Props {
+	node: StatGroupBlock;
+}
+const { node } = Astro.props;
+const date = (value: string) =>
+	new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+---
+
+<ul class:list={["stats", { "stats--single": node.items.length === 1 }]}>
+	{
+		node.items.map((stat) => (
+			<li class="stat">
+				<p class="stat__value">{stat.value}</p>
+				<p class="stat__label">{stat.label}</p>
+				<p class="stat__source">
+					Source: <a href={stat.source.url}>{stat.source.title}</a>
+					{stat.asOf && <>, <time datetime={stat.asOf}>{date(stat.asOf)}</time></>}
+				</p>
+			</li>
+		))
+	}
+</ul>

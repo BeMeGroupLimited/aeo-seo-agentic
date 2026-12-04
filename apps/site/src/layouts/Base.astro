@@ -1,0 +1,165 @@
+---
+// The page shell for every reader page: head tags (our own, not <EmDashHead>,
+// so every URL comes from site config), the client's header and footer from
+// the site profile, and the per-site theme. No client-side JavaScript: the
+// only <script> elements are JSON-LD data blocks.
+import "../styles/site.css";
+import type { SiteProfile } from "../lib/profile";
+import { fontPreloads, themeCss } from "../lib/theme";
+
+interface Props {
+	profile: SiteProfile;
+	/** Page title without the site name. */
+	title: string;
+	description?: string | null;
+	canonical?: string | null;
+	ogType?: "article" | "website";
+	/** Defaults to indexable. */
+	robots?: string;
+	jsonLd?: string | null;
+	publishedTime?: Date | null;
+	modifiedTime?: Date | null;
+}
+
+const {
+	profile,
+	title,
+	description,
+	canonical,
+	ogType = "website",
+	robots = "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1",
+	jsonLd,
+	publishedTime,
+	modifiedTime,
+} = Astro.props;
+
+const fullTitle = title === profile.siteName ? title : `${title} | ${profile.siteName}`;
+const headerCta = profile.headerCta ? profile.ctas.find((cta) => cta.id === profile.headerCta) : undefined;
+const year = new Date().getUTCFullYear();
+const logoHeight = 28;
+const logoWidth =
+	profile.logo.src && profile.logo.width && profile.logo.height
+		? Math.round((profile.logo.width / profile.logo.height) * logoHeight)
+		: undefined;
+const external = (href: string) => /^https?:\/\//.test(href);
+---
+
+<!doctype html>
+<html lang={profile.language}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{fullTitle}</title>
+		{description && <meta name="description" content={description} />}
+		<meta name="robots" content={robots} />
+		{canonical && <link rel="canonical" href={canonical} />}
+		<meta name="theme-color" content={profile.colors.background} />
+		<meta property="og:type" content={ogType} />
+		<meta property="og:site_name" content={profile.siteName} />
+		<meta property="og:title" content={title} />
+		{description && <meta property="og:description" content={description} />}
+		{canonical && <meta property="og:url" content={canonical} />}
+		<meta property="og:locale" content={profile.language.replace("-", "_")} />
+		{publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
+		{modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:title" content={title} />
+		{description && <meta name="twitter:description" content={description} />}
+		{profile.fonts.cssUrl && <link rel="stylesheet" href={profile.fonts.cssUrl} />}
+		{fontPreloads(profile).map((url) => <link rel="preload" href={url} as="font" type="font/woff2" crossorigin />)}
+		<style set:html={themeCss(profile)} />
+		{jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+		<header class="site-header">
+			<div class="site-header__inner">
+				<a class="logo" href="/">
+					{
+						profile.logo.src ? (
+							<img
+								src={profile.logo.src}
+								alt={profile.logo.text}
+								height={logoHeight}
+								width={logoWidth}
+								decoding="async"
+								fetchpriority="high"
+							/>
+						) : (
+							<span class="logo__text">{profile.logo.text}</span>
+						)
+					}
+				</a>
+				{
+					(profile.header.length > 0 || headerCta) && (
+						<>
+							<nav class="site-nav site-nav--wide" aria-label="Main">
+								<ul>
+									{profile.header.map((link) => (
+										<li>
+											<a href={link.href}>{link.label}</a>
+										</li>
+									))}
+								</ul>
+								{headerCta && (
+									<a class="button button--small" href={headerCta.href}>
+										{headerCta.label}
+									</a>
+								)}
+							</nav>
+							<details class="site-nav site-nav--narrow">
+								<summary>Menu</summary>
+								<nav aria-label="Main">
+									<ul>
+										{profile.header.map((link) => (
+											<li>
+												<a href={link.href}>{link.label}</a>
+											</li>
+										))}
+										{headerCta && (
+											<li>
+												<a class="button" href={headerCta.href}>
+													{headerCta.label}
+												</a>
+											</li>
+										)}
+									</ul>
+								</nav>
+							</details>
+						</>
+					)
+				}
+			</div>
+		</header>
+		<main id="main" tabindex="-1">
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<div class="site-footer__inner">
+				{
+					profile.footer.length > 0 && (
+						<nav class="footer-groups" aria-label="Footer">
+							{profile.footer.map((group) => (
+								<div class="footer-group">
+									{group.heading && <h2 class="footer-group__heading">{group.heading}</h2>}
+									<ul>
+										{group.links.map((link) => (
+											<li>
+												<a href={link.href} rel={external(link.href) ? "noopener" : undefined}>
+													{link.label}
+												</a>
+											</li>
+										))}
+									</ul>
+								</div>
+							))}
+						</nav>
+					)
+				}
+				<p class="footer-legal">
+					© {year} {profile.legalName ?? profile.siteName}
+				</p>
+			</div>
+		</footer>
+	</body>
+</html>

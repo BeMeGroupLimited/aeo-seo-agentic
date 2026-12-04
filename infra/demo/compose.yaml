@@ -1,0 +1,106 @@
+# Local MVP demo: BeMe's blog served from "bemeapp.ai/blog" (simulated), plus a
+# second site, both from the one apps/site image. Start with `pnpm demo:up`.
+# Host ports bind to 127.0.0.1 only, all in 18200-18219:
+#   18200  bemeapp.ai stand-in   (client proxy: /blog rewrite; other paths are a placeholder)
+#   18201  client-b.example      (client proxy for site B)
+#   18210  engine-internal       (site APIs as /s/{site}/_emdash/*, engine only)
+#   18215  postgres              (demo bootstrap only)
+name: aeo-demo-sites
+
+x-site: &site
+  image: localhost/aeo-site:dev
+  build:
+    context: ../../apps/site
+  restart: unless-stopped
+  # node as PID 1 ignores SIGTERM; a tiny init forwards it so stops are clean.
+  init: true
+  mem_limit: 512m
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:4321/blog/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+    interval: 10s
+    timeout: 10s
+    retries: 30
+    start_period: 10s
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm demo:up to create infra/demo/.env}
+      SITE_BEME_DB_PASSWORD: ${SITE_BEME_DB_PASSWORD:?missing in .env}
+      SITE_B_DB_PASSWORD: ${SITE_B_DB_PASSWORD:?missing in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init-sites.sh:/docker-entrypoint-initdb.d/10-sites.sh:ro,z
+    ports:
+      - "127.0.0.1:18215:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "site_b"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # BeMe: the site profile is passed in the environment, as the engine will
+  # provision it (pnpm demo:up minifies apps/site/profiles/beme.json into it).
+  site-beme:
+    <<: *site
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: site_beme
+      PGDATABASE: site_beme
+      PGPASSWORD: ${SITE_BEME_DB_PASSWORD}
+      EMDASH_SITE_URL: https://bemeapp.ai
+      SITE_PROFILE_JSON: ${BEME_PROFILE_JSON:?run pnpm demo:up, which sets it from apps/site/profiles/beme.json}
+
+  # Site B also reads its profile live from an engine endpoint (stood in by
+  # the edge's profile listener), with the env value as the fallback. A short
+  # TTL lets the e2e test prove a theme edit shows without a restart.
+  site-b:
+    <<: *site
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: site_b
+      PGDATABASE: site_b
+      PGPASSWORD: ${SITE_B_DB_PASSWORD}
+      EMDASH_SITE_URL: https://client-b.example
+      SITE_PROFILE_JSON: ${SITE_B_PROFILE_JSON:?run pnpm demo:up, which sets it from apps/site/profiles/demo-b.json}
+      SITE_PROFILE_URL: http://engine-edge:8002/profiles/b.json
+      SITE_PROFILE_TTL_SECONDS: "2"
+
+  engine-edge:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./caddy/engine.Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./.runtime/profiles:/srv/profiles:ro,z
+    ports:
+      - "127.0.0.1:18210:8001"
+
+  client-proxy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./caddy/client.Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./client:/srv/client:ro,z
+      - ./.runtime/client-assets:/srv/client-assets:ro,z
+    ports:
+      - "127.0.0.1:18200:9001"
+      - "127.0.0.1:18201:9002"
+    depends_on:
+      - engine-edge
+
+volumes:
+  pgdata:

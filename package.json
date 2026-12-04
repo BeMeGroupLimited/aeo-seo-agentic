@@ -19,7 +19,12 @@
     "build": "pnpm -r build",
     "test": "pnpm --filter engine test",
     "dev:up": "sh infra/dev/scripts/up.sh",
-    "dev:down": "sh infra/dev/scripts/down.sh"
+    "dev:down": "sh infra/dev/scripts/down.sh",
+    "demo:up": "sh infra/demo/scripts/up.sh",
+    "demo:down": "sh infra/demo/scripts/down.sh",
+    "demo:assets": "sh infra/demo/scripts/fetch-client-assets.sh",
+    "demo:seed": "node infra/demo/scripts/seed-demo-posts.ts",
+    "test:demo": "vitest run --config vitest.demo.config.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
