@@ -1,5 +1,5 @@
 import { AUDITED_TRANSITIONS, canTransition, type Post, type PostState } from "@aeo/contracts";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { EngineError, IllegalTransitionError, NotFoundError } from "../../errors.ts";
 import type { Executor } from "../client.ts";
 import { auditLog, posts } from "../schema.ts";
@@ -88,15 +88,46 @@ export function postsRepo(ex: Executor, siteId: string) {
 			return toPost(row);
 		},
 
-		async list(opts: { state?: PostState; limit?: number } = {}): Promise<PostRecord[]> {
+		async list(opts: { state?: PostState; states?: readonly PostState[]; limit?: number } = {}): Promise<PostRecord[]> {
 			const conds = [eq(posts.siteId, siteId)];
 			if (opts.state) conds.push(eq(posts.state, opts.state));
+			if (opts.states?.length) conds.push(inArray(posts.state, [...opts.states]));
 			const rows = await ex
 				.select()
 				.from(posts)
 				.where(and(...conds))
 				.orderBy(desc(posts.createdAt))
 				.limit(opts.limit ?? 100);
+			return rows.map(toPost);
+		},
+
+		/** The post for a keyword (most recent first), if any. */
+		async findByKeyword(keywordId: string): Promise<PostRecord | null> {
+			const [row] = await ex
+				.select()
+				.from(posts)
+				.where(and(eq(posts.siteId, siteId), eq(posts.keywordId, keywordId)))
+				.orderBy(desc(posts.createdAt))
+				.limit(1);
+			return row ? toPost(row) : null;
+		},
+
+		/** Another post of this site that already uses `slug`. */
+		async findBySlug(slug: string, opts: { exceptId?: string } = {}): Promise<PostRecord | null> {
+			const conds = [eq(posts.siteId, siteId), eq(posts.slug, slug)];
+			if (opts.exceptId) conds.push(ne(posts.id, opts.exceptId));
+			const [row] = await ex.select().from(posts).where(and(...conds)).limit(1);
+			return row ? toPost(row) : null;
+		},
+
+		/** Posts whose publishedAt is at or after `since` (any state). */
+		async listPublishedSince(since: Date, limit = 500): Promise<PostRecord[]> {
+			const rows = await ex
+				.select()
+				.from(posts)
+				.where(and(eq(posts.siteId, siteId), gte(posts.publishedAt, since)))
+				.orderBy(desc(posts.publishedAt))
+				.limit(limit);
 			return rows.map(toPost);
 		},
 
