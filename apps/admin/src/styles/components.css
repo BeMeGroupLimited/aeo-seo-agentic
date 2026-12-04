@@ -742,9 +742,10 @@
 	min-width: 0;
 	font-size: var(--text-body);
 	line-height: var(--leading-body);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* A toast says what happened and what comes next: it wraps rather than cutting the sentence. */
+	padding-block: var(--space-1);
+	text-wrap: pretty;
+	overflow-wrap: anywhere;
 }
 
 .toast-action {

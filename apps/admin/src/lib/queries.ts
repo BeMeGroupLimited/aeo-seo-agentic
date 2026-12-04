@@ -92,8 +92,17 @@ export const usePosts = (siteId: string | undefined) =>
 
 export const usePost = (siteId: string, postId: string) => useQuery({ queryKey: keys.post(siteId, postId), queryFn: () => api.post(siteId, postId), staleTime: 15_000 });
 
+/** While onboarding is under way (started, no brand pack yet, nothing failed), refresh every 5 s so each step shows as it finishes. */
+const onboardingBusy = (s: Awaited<ReturnType<typeof api.knowledgeStatus>> | undefined) =>
+	Boolean(s && !s.brandPack && s.lastCrawl && ![s.lastCrawl, s.lastCodeRead, s.lastBrandPack].some((r) => r && (r.status === "failed" || r.status === "refused")));
+
 export const useKnowledgeStatus = (siteId: string) =>
-	useQuery({ queryKey: keys.knowledgeStatus(siteId), queryFn: () => api.knowledgeStatus(siteId), staleTime: 15_000 });
+	useQuery({
+		queryKey: keys.knowledgeStatus(siteId),
+		queryFn: () => api.knowledgeStatus(siteId),
+		staleTime: 15_000,
+		refetchInterval: (q) => (onboardingBusy(q.state.data) ? 5_000 : false),
+	});
 
 export const useBrandPack = (siteId: string) => useQuery({ queryKey: keys.brandPack(siteId), queryFn: () => api.brandPack(siteId), staleTime: 30_000 });
 
