@@ -28,6 +28,19 @@ if [ ! -f "$env_file" ]; then
 	echo "created $env_file"
 fi
 
+# Model settings: take ANTHROPIC_API_KEY and MODEL_AGENTS from the repo's git-ignored .env
+# when the calling shell does not set them, so the worker can call Claude.
+root_env="$(dirname -- "$0")/../../../.env"
+if [ -f "$root_env" ]; then
+	for k in ANTHROPIC_API_KEY MODEL_AGENTS; do
+		if eval "[ -z \"\${$k:-}\" ]"; then
+			v=$(grep -E "^$k=" "$root_env" | tail -1 | cut -d= -f2-)
+			[ -n "$v" ] && export "$k=$v"
+		fi
+	done
+fi
+[ -n "${ANTHROPIC_API_KEY:-}" ] || echo "note: ANTHROPIC_API_KEY is not set; jobs that call Claude will fail"
+
 build_if_stale "$ENGINE_IMAGE" apps/engine/Dockerfile . \
 	apps/engine/src apps/engine/drizzle apps/engine/package.json apps/engine/Dockerfile packages/contracts pnpm-lock.yaml package.json
 build_if_stale "$SITE_IMAGE" apps/site/Dockerfile apps/site \
