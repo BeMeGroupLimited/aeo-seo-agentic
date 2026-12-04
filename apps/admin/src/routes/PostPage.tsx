@@ -332,6 +332,7 @@ function Checks({ siteId, checks, failing, draft, state }: { siteId: string; che
 		);
 	const byGate = new Map(checks.map((c) => [c.gate, c]));
 	const failed = new Map(failing.map((f) => [f.gate, f]));
+	const overridden = state === "published" || state === "unpublished";
 	return (
 		<section className="checks" aria-labelledby="checks-title">
 			<h2 className="block-title" id="checks-title">
@@ -349,8 +350,9 @@ function Checks({ siteId, checks, failing, draft, state }: { siteId: string; che
 								{!c ? (
 									<span className="status">Not run</span>
 								) : f ? (
-									<span className="status" data-tone="danger">
-										{gateShort(f)}
+									// A live (or since unpublished) post with a failed check went live by an operator's release.
+									<span className="status" data-tone={overridden ? "warning" : "danger"} title={overridden ? "An operator released the post over this check" : undefined}>
+										{overridden ? `${gateShort(f)}, released` : gateShort(f)}
 									</span>
 								) : (
 									<span className="check-pass">
