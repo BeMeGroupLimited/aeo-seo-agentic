@@ -619,3 +619,16 @@ describe("templates carry their own structure", () => {
 		expect((blocks[0] as { items: { url?: string }[] }).items[0]!.url).toBeUndefined();
 	});
 });
+
+describe("writing a keyword by id", () => {
+	it("takes it off the backlog, so the scheduled write moves on to the next one", async () => {
+		const w = await world();
+		const scope = t.db.forSite(w.site.id);
+		const first = (await scope.keywords.list({ status: "approved" }))[0]!;
+		await approveKeyword(w.site, "a second daily habit question");
+		scriptAll(w, (n) => draft(w, { slug: `by-id-${n}`, title: `By id ${n}`, sections: [{ heading: `Part ${n}`, blocks: [{ type: "paragraph", text: n ? "Second post body about streaks and momentum." : "First." }] }] }));
+		await t.runJob({ name: "write", siteId: w.site.id, input: { keywordId: first.id }, idempotencyKey: `by-id-${first.id}` });
+		expect((await scope.keywords.get(first.id)).status).toBe("used");
+		expect((await scope.keywords.backlog()).map((k) => k.question)).toEqual(["a second daily habit question"]);
+	});
+});
