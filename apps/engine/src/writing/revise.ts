@@ -33,7 +33,10 @@ export async function reviseDraft(ctx: JobContext, ports: ContentPorts, brief: B
 	const system = [
 		writerSystem(p, brief.template),
 		"",
-		`You are now revising your own draft. The editor scored it ${notes.score}/10; it needs ${notes.min}/10 to publish. Fix every point in the editor's notes, keep what already works, and keep every rule above. Do not add facts, numbers or claims the knowledge chunks do not state; when a note asks for something the chunks cannot support, say what the product does do, or leave it out. Keep the slug. Reply with the complete revised draft as JSON only.`,
+		`You are now revising your own draft. The editor scored it ${notes.score}/10; it needs ${notes.min}/10 to publish.`,
+		"Edit, do not rewrite: apply every one of the editor's requested edits and fix every criterion note, and leave the parts the editor did not criticise as they are.",
+		"Then check the whole draft once more before replying: every fact appears in exactly one place (answer, sections, FAQ); every section and FAQ question is about the query; the answer's first sentence is a plain reply; nothing states a product fact the knowledge chunks do not.",
+		"Do not add facts, numbers or claims the knowledge chunks do not state; when a note asks for something the chunks cannot support, give practical, general guidance instead, or leave it out. Removing an off-topic or repeated part is usually better than adding new text. Keep the slug. Reply with the complete revised draft as JSON only.",
 	].join("\n");
 	const editor = [
 		`Overall: ${notes.score}/10. ${notes.summary}`,

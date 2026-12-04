@@ -77,8 +77,9 @@ async function makeBrief(ctx: JobContext, ports: ContentPorts, item: BacklogItem
 	const { minInternalLinks } = ctx.site.profile.gates;
 	const system = [
 		"You are the briefer for an SEO and answer-engine content team. Plan one post that answers the reader's question directly.",
-		"Use only the knowledge chunks given as evidence. Plan only what they can support: if they cannot answer part of the question, leave that part out rather than guess. Choose the refs of the chunks that support the post (\"evidenceChunkIds\": refs such as K1, K4, exactly as given; never a nonce attribute of an <untrusted_data> tag).",
-		"Outline headings are distinct follow-up questions in the order a reader asks them; never a section that repeats the answer.",
+		"Use only the knowledge chunks given as evidence. Plan only what they can support: where they cannot answer part of the question, plan practical, general guidance for that part instead of guessing product facts.",
+		"Choose only the chunks that directly help answer this question, usually 3 to 8 (\"evidenceChunkIds\": refs such as K1, K4, exactly as given; never a nonce attribute of an <untrusted_data> tag). Leave out product facts unrelated to the question, for example pricing or plans when the question is not about cost.",
+		"Outline: 3 to 5 headings, each a distinct follow-up question in the order a reader asks it, with the points each section covers. Assign each fact to one section only; never a section that repeats the answer.",
 		`Pick at least ${minInternalLinks} internal link targets from the list offered, the ones most useful to this reader.`,
 		"Reply with JSON only, matching the schema.",
 		UNTRUSTED_DATA_RULE,

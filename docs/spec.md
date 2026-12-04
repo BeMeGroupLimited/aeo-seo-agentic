@@ -194,7 +194,7 @@ A standalone, internal, multi-tenant engine (an internal SaaS) run by KDI:
   - **Rules:** zero forbidden-claim or forbidden-topic hits.
   - **Original:** embedding cosine similarity to existing posts below 0.88.
   - **Structure:** valid schema.org, answer length within range, at least 3 internal links, outbound links only to allowed domains.
-  - **Review:** rubric score of at least 8/10 from a separate model call.
+  - **Review:** rubric score of at least 8/10 from a separate model call. The writer writes to the same rubric (`checks/rubric.ts`). When review is the only failing gate and the score is at least `reviseMinScore` (default 6), the draft is revised once from the reviewer's notes and all five gates run again; a post is never revised twice.
 
 - **Schedules** (site time zone, proposed):
   - crawl: weekly

@@ -251,6 +251,18 @@ describe("the writer cites only the evidence it was given", () => {
 		expect(stored.sections[0]!.blocks[0]).toEqual({ type: "paragraph", text: "Pick one action, and keep it." });
 	});
 
+	it("a fact repeated in the answer and the FAQ gets the fix round; the fixed draft publishes", async () => {
+		const w = await world();
+		const repeated = draft(w, { faq: [{ question: "What if I miss a day?", answer: "Log one small action each day, review a weekly trend, and adjust the goal when it feels too easy." }] });
+		script(w, { reviews: [9], writer: [repeated as never, draft(w) as never] });
+		await write(w.site);
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		const content = (await t.db.forSite(w.site.id).posts.get(post.id)).content as { writerFix?: { issues: { code: string }[] } };
+		expect(content.writerFix?.issues.map((i) => i.code)).toContain("repeated_fact");
+		expect(t.store.get(w.site, post.storeId!)!.draft.faq[0]!.answer).toBe("Pick it up the next day; the weekly trend shows the bigger picture.");
+	});
+
 	it("a citation still unknown after the fix round fails the facts gate as an unknown chunk", async () => {
 		const w = await world();
 		script(w, { reviews: [9], writer: draft(w, { claims: [{ text: "Invented.", chunkIds: ["K42"] }] }) });

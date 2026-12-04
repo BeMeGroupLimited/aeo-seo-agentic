@@ -47,7 +47,7 @@ export const REVIEW_RUBRIC: readonly RubricCriterion[] = [
 		check:
 			"It fully satisfies someone who asked the query: covers the obvious follow-up questions, gives practical detail (steps, criteria, examples, limits), and is honest about trade-offs. A thin or one-sided post scores 6 or less.",
 		write:
-			"Answer the follow-up questions the reader will have next (how it works, what it costs, limits, what to watch out for). Give concrete steps, criteria or examples. For \"best\" and \"compare\" posts, give the reader fair selection criteria that apply to any option, and be honest about where the product fits and where it does not.",
+			"Answer the follow-up questions the reader will have next about this query (how it works, limits, what to watch out for, what to do next); leave out product facts that do not serve the question. Give concrete steps, criteria or examples, including practical general guidance the reader can act on. For \"best\" and \"compare\" posts, give the reader fair selection criteria that apply to any option, and be honest about where the product fits and where it does not.",
 	},
 	{
 		id: "tone",
