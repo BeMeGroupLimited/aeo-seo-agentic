@@ -21,9 +21,9 @@ export const REVIEW_RUBRIC: readonly RubricCriterion[] = [
 		id: "direct-answer",
 		name: "Direct answer",
 		check:
-			"The answer block replies to the query in its first sentence, completely and specifically, in the allowed word range. A reader who reads only the answer is satisfied. Hedging, scene-setting or a restated question in the first sentence scores 6 or less.",
+			"The answer block replies to the query in its first sentence, completely and specifically, in the allowed word range. A reader who reads only the answer is satisfied. Hedging (\"It depends\"), scene-setting or a restated question in the first sentence scores 6 or less. A sentence in the answer that does not serve the reply (product positioning, channel or feature description the query did not ask about) costs points.",
 		write:
-			"Open the answer with the reply itself (\"Yes. ...\", \"An AI twin is ...\", \"Use X when ...\"). Name the concrete thing the reader asked about. Keep it within the word range; count the words.",
+			"Open the answer with the reply itself and commit (\"Yes, if ...\", \"No, unless ...\", \"An AI twin is ...\", \"Use X when ...\"); never \"It depends\". Name the concrete thing the reader asked about. Every sentence of the answer serves the reply: its main condition, limit or next step. Keep it within the word range; count the words.",
 	},
 	{
 		id: "accuracy",

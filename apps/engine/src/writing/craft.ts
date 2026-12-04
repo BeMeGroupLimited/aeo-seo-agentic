@@ -38,9 +38,9 @@ export const TEMPLATE_GUIDE: Record<DraftTemplate, string> = {
 /** Rules every draft follows, beyond the rubric. */
 export function craftRules(g: GateThresholds): string[] {
 	return [
-		`"answer" is ${g.answerMinWords} to ${g.answerMaxWords} words (aim for ${Math.round((g.answerMinWords + g.answerMaxWords) / 2)}; count them). Its first sentence answers the query outright, as a plain statement, not a hedge: a yes/no question starts with "Yes", "No" or "It depends on" plus the specific condition; a "what is" question starts with the definition. Sections build on it; never repeat it as a "short answer", "summary" or "TL;DR" section.`,
+		`"answer" is ${g.answerMinWords} to ${g.answerMaxWords} words (aim for ${Math.round((g.answerMinWords + g.answerMaxWords) / 2)}; count them). Its first sentence answers the query outright and commits, as a plain statement, not a hedge: a yes/no or "should I" question starts with "Yes" or "No", with the main condition in the same sentence when there is one ("Yes, if you...", "No, unless..."); never "It depends". A "what is" question starts with the definition; a "which" or "vs" question names the pick or the deciding factor. Every sentence of the answer serves that reply (the reply, its main condition or limit, what to do next); describe the product, its channels or its modes in the answer only when the query is about the product. Sections build on it; never repeat it as a "short answer", "summary" or "TL;DR" section.`,
 		"Stay on the query. Use only the knowledge chunks that help answer this reader's question; leave the others out, even when they are true (for example pricing, plans or team features when the question is not about them). A focused post beats a complete product tour.",
-		"Each fact appears once in the whole post: the answer, sections, tables and FAQ together. Before writing, decide where each fact goes; later parts add new information and never restate earlier parts. If two sections would say the same thing, merge them.",
+		"Each fact appears once in the whole post: the answer, sections, tables and FAQ together. Before writing, decide where each fact goes; later parts add new information and never restate earlier parts, not even in other words (a mode, a setting, a limit or a piece of advice explained in a section is not explained again in another section, a table verdict or an FAQ answer). If two sections would say the same thing, merge them.",
 		"Usefulness: besides product facts, give the reader practical, general guidance they can act on (what to check, how to test it, trade-offs, when another approach fits better). General advice needs no citation, but it is phrased as advice to the reader (\"Test it by...\", \"Tell fans...\"), never as a claim about how things are (\"fans usually...\", \"X is common\", \"most tools...\"), never as a fact about the product, a competitor or the market, and it contains no numbers.",
 		"No filler: never write \"In this article\", \"In this guide\", \"In today's world\", \"Let's dive in\", \"In conclusion\" or similar. Start every section with substance. No slogans or taglines.",
 		"No em dashes anywhere (use a comma, colon or full stop). No exclamation marks. No Markdown, no HTML: all text is plain text.",
@@ -184,6 +184,11 @@ export function lintDraft(draft: Draft, opts: { thresholds: GateThresholds; refs
 	});
 	if (draft.claims.length < g.minClaims) issues.push({ code: "too_few_claims", message: `list at least ${g.minClaims} claims about the product with the refs that support them.` });
 
+	const first = draft.answer.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
+	if (HEDGE_OPENING.test(first.trim())) {
+		issues.push({ code: "answer_hedged", message: `the answer opens with a hedge ("${first.slice(0, 80)}"). Commit in the first sentence: "Yes, if ...", "No, unless ...", the definition, or the pick and why.` });
+	}
+
 	const evidence = new Set(numbersIn([opts.query, ...opts.refs.chunks.map((c) => c.text)].join("\n")));
 	const text = [draftText(draft), ...draftBlocks(draft).flatMap((b) => (b.type === "stat" ? [b.value] : []))].join("\n");
 	const unknown = [...new Set(numbersIn(text).filter((x) => !evidence.has(x)))];
@@ -210,6 +215,9 @@ export function lintDraft(draft: Draft, opts: { thresholds: GateThresholds; refs
 	}
 	return issues;
 }
+
+/** An answer that opens by not answering. */
+const HEDGE_OPENING = /^(?:well,\s*)?(?:(?:it|that|this|the answer)\s+(?:really\s+|all\s+)?(?:depends|varies)|depends|there(?:'s| is) no (?:single|one|simple|short)|not necessarily|maybe|possibly|it(?:'s| is) (?:complicated|not that simple))\b/i;
 
 interface Placed {
 	where: string;
