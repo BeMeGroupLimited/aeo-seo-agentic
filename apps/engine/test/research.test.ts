@@ -224,6 +224,31 @@ describe("approval", () => {
 		expect(audit).toEqual(expect.arrayContaining(["keyword.approved", "keyword.rejected", "keyword.edited"]));
 	});
 
+	it("undoes a decision: reopen puts an approved or rejected keyword back in review, and is audited", async () => {
+		const { siteId, cookie, batch } = await seeded();
+		const base = `/api/sites/${siteId}/keywords`;
+		await post(`${base}/${batch[0]!.id}/approve`, cookie);
+		await post(`${base}/${batch[1]!.id}/reject`, cookie);
+
+		for (const k of [batch[0]!, batch[1]!]) {
+			const res = await post(`${base}/${k.id}/reopen`, cookie);
+			expect(res.status).toBe(200);
+			expect(((await res.json()) as { keyword: Keyword }).keyword).toMatchObject({ id: k.id, status: "new", approvedAt: null });
+		}
+		const again = await post(`${base}/${batch[2]!.id}/reopen`, cookie);
+		expect(((await again.json()) as { keyword: Keyword }).keyword.status).toBe("new");
+
+		const counts = ((await (await t.request(`${base}?limit=1`, { cookie })).json()) as { counts: Record<string, number> }).counts;
+		expect(counts).toMatchObject({ new: batch.length, approved: 0, rejected: 0 });
+		const audit = (await t.db.forSite(siteId).audit.list({ limit: 50 })).filter((a) => a.action === "keyword.reopened");
+		expect(audit).toHaveLength(2);
+
+		const scope = t.db.forSite(siteId);
+		await approval.approve(scope, batch[3]!.id, { actor: "operator:a@b.test" });
+		await approval.nextFromBacklog(scope, { takenBy: "write-1" });
+		expect((await post(`${base}/${batch[3]!.id}/reopen`, cookie)).status).toBe(409);
+	});
+
 	it("answers 409 when an edit would duplicate another question, 400 for an empty edit, 401 without a session", async () => {
 		const { siteId, cookie, batch } = await seeded();
 		const base = `/api/sites/${siteId}/keywords`;

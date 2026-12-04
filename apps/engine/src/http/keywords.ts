@@ -7,6 +7,7 @@
  *   PATCH /api/sites/:id/keywords/:keywordId                      KeywordEditRequest → KeywordResponse
  *   POST  /api/sites/:id/keywords/:keywordId/approve              KeywordResponse
  *   POST  /api/sites/:id/keywords/:keywordId/reject               KeywordResponse
+ *   POST  /api/sites/:id/keywords/:keywordId/reopen               KeywordResponse (undo: back to new)
  *   POST  /api/sites/:id/keywords/bulk                            KeywordBulkRequest → KeywordBulkResponse
  *   GET   /api/sites/:id/backlog                                  BacklogResponse
  */
@@ -94,6 +95,11 @@ export function mountKeywordRoutes(app: OperatorApp, deps: { db: Database; sites
 	app.post("/api/sites/:id/keywords/:keywordId/reject", async (c) => {
 		const scope = await scopeOf(c);
 		return c.json({ keyword: await approval.reject(scope, keywordId(c), who(c)) } satisfies KeywordResponse);
+	});
+
+	app.post("/api/sites/:id/keywords/:keywordId/reopen", async (c) => {
+		const scope = await scopeOf(c);
+		return c.json({ keyword: await approval.reopen(scope, keywordId(c), who(c)) } satisfies KeywordResponse);
 	});
 
 	app.get("/api/sites/:id/backlog", async (c) => {
