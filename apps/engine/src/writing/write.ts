@@ -6,11 +6,14 @@
 import { ctaIds, DraftSchema, type Block, type Brief, type Draft, type DraftTemplate, type SiteProfile } from "@aeo/contracts";
 import { z } from "zod";
 import { localDate } from "../clock.ts";
+import { BudgetExceededError } from "../errors.ts";
 import type { PostRecord } from "../db/repos/posts.ts";
 import { defineJob, type JobContext } from "../jobs/types.ts";
-import { untrusted, UNTRUSTED_DATA_RULE } from "../model/untrusted.ts";
+import { UNTRUSTED_DATA_RULE } from "../model/untrusted.ts";
+import { rubricForWriter } from "../checks/rubric.ts";
 import { classifyLink, type PostContent } from "./content.ts";
-import type { BacklogItem, ContentPorts, EvidenceChunk } from "./ports.ts";
+import { craftRules, evidenceBlock, evidenceRefs, JSON_LD_HINT, lintDraft, REF_RULE, resolveCitations, stripEmDashes, TEMPLATE_GUIDE, type EvidenceRefs, type LintIssue } from "./craft.ts";
+import type { BacklogItem, ContentPorts } from "./ports.ts";
 
 export const WRITE_JOB = "write";
 export const CHECK_AND_PUBLISH_JOB = "check-and-publish";
@@ -30,33 +33,8 @@ export const BriefModelSchema = z.object({
 	evidenceChunkIds: z.array(z.string()),
 });
 
-const JSON_LD_HINT: Record<DraftTemplate, string> = {
-	answer: '["Article", "FAQPage"]',
-	compare: '["Article", "FAQPage"]',
-	howto: '["HowTo", "FAQPage"]',
-	glossary: '["DefinedTerm", "Article", "FAQPage"]',
-	best: '["ItemList", "Article", "FAQPage"]',
-	stats: '["Article", "FAQPage"]',
-};
-
-/** The structure each template carries, as custom blocks the reader theme renders (apps/site/CONTENT_MODEL.md). */
-const TEMPLATE_GUIDE: Record<DraftTemplate, string> = {
-	answer:
-		'Template "answer": paragraphs under clear headings. Add one {"type":"callout","tone":"takeaway","points":[...]} block with 2 to 4 key takeaways near the top.',
-	compare:
-		'Template "compare": include exactly one {"type":"comparison","items":[...],"rows":[{"feature":"...","values":[...]}],"verdict":"..."} block. "items" are the 2 to 4 things compared; every row has one value per item, in the same order. Then explain the differences in paragraphs.',
-	howto:
-		'Template "howto": include exactly one {"type":"steps","items":[{"name":"...","text":"..."}]} block with 3 to 10 steps in order; each name is a short imperative ("Open Settings"), each text says exactly what to do. Add "totalTime" (ISO 8601, e.g. "PT10M") only when the knowledge states it.',
-	glossary:
-		'Template "glossary": open the first section with one {"type":"definition","term":"...","text":"...","aliases":[...]} block that defines the term in one or two sentences, then explain context and examples in paragraphs.',
-	best:
-		'Template "best": include exactly one {"type":"rankedList","items":[{"name":"...","text":"...","bestFor":"..."}]} block with 3 to 10 picks, best first. An item "url" may only be one of the internal link targets or a page on an allowed outbound domain.',
-	stats:
-		'Template "stats": include at least 3 {"type":"stat","value":"...","label":"...","source":{"title":"...","url":"..."}} blocks. Every figure comes from the knowledge chunks, is also listed in "claims", and its source URL is a page on the site\'s own domain or an allowed outbound domain (use the chunk\'s source page when it has one). Never a figure without a source.',
-};
-
 /** The site's calls to action as the writer may reference them (`cta`, cta blocks). */
-function ctaList(p: SiteProfile): { id: string; label: string }[] {
+export function ctaList(p: SiteProfile): { id: string; label: string }[] {
 	const ids = ctaIds(p.callsToAction);
 	return p.callsToAction.map((c, i) => ({ id: ids[i]!, label: c.label }));
 }
@@ -67,7 +45,7 @@ interface LinkTarget {
 }
 
 /** Pages on the client domain the post may link to: live posts, the blog index, the home page, CTAs and nav links. */
-async function internalLinkTargets(ctx: JobContext, selfId?: string): Promise<LinkTarget[]> {
+export async function internalLinkTargets(ctx: JobContext, selfId?: string): Promise<LinkTarget[]> {
 	const p = ctx.site.profile;
 	const out = new Map<string, string>();
 	const add = (href: string, anchor: string) => {
@@ -82,12 +60,7 @@ async function internalLinkTargets(ctx: JobContext, selfId?: string): Promise<Li
 	return [...out].map(([href, anchor]) => ({ href, anchor }));
 }
 
-function evidenceBlock(chunks: EvidenceChunk[]): string {
-	if (chunks.length === 0) return "(no knowledge chunks found)";
-	return chunks.map((c) => untrusted(`knowledge:${c.source}:${c.id}`, `chunk id: ${c.id}\nsource: ${c.source}${c.sourceRef && /^https?:\/\//.test(c.sourceRef) ? `\nsource page: ${c.sourceRef}` : ""}\n${c.text}`)).join("\n\n");
-}
-
-function siteRules(p: SiteProfile): string {
+export function siteRules(p: SiteProfile): string {
 	return [
 		`Site: ${p.name} (https://${p.domain}), posts live under ${p.path}.`,
 		`Allowed outbound domains: ${p.allowedOutboundDomains.length ? p.allowedOutboundDomains.join(", ") : "none (no outbound links)"}.`,
@@ -99,11 +72,13 @@ function siteRules(p: SiteProfile): string {
 
 async function makeBrief(ctx: JobContext, ports: ContentPorts, item: BacklogItem, postId: string): Promise<Brief> {
 	const chunks = await ports.evidence.retrieve(ctx.db, item.query, { k: EVIDENCE_K, evidenceOnly: true });
+	const refs = evidenceRefs(chunks);
 	const targets = await internalLinkTargets(ctx, postId);
 	const { minInternalLinks } = ctx.site.profile.gates;
 	const system = [
 		"You are the briefer for an SEO and answer-engine content team. Plan one post that answers the reader's question directly.",
-		"Use only the knowledge chunks given as evidence; choose the chunk ids that support the post. A chunk id is the UUID on its \"chunk id:\" line, never the nonce attribute of an <untrusted_data> tag.",
+		"Use only the knowledge chunks given as evidence. Plan only what they can support: if they cannot answer part of the question, leave that part out rather than guess. Choose the refs of the chunks that support the post (\"evidenceChunkIds\": refs such as K1, K4, exactly as given; never a nonce attribute of an <untrusted_data> tag).",
+		"Outline headings are distinct follow-up questions in the order a reader asks them; never a section that repeats the answer.",
 		`Pick at least ${minInternalLinks} internal link targets from the list offered, the ones most useful to this reader.`,
 		"Reply with JSON only, matching the schema.",
 		UNTRUSTED_DATA_RULE,
@@ -115,7 +90,7 @@ async function makeBrief(ctx: JobContext, ports: ContentPorts, item: BacklogItem
 		"Internal link targets (href, anchor):",
 		JSON.stringify(targets),
 		"Knowledge chunks:",
-		evidenceBlock(chunks),
+		evidenceBlock(refs),
 	].join("\n\n");
 	const res = await ctx.model.call({ agent: "briefer", system, messages: [{ role: "user", content: user }], schema: BriefModelSchema, maxTokens: 8000 });
 
@@ -127,7 +102,7 @@ async function makeBrief(ctx: JobContext, ports: ContentPorts, item: BacklogItem
 		if (!links.some((l) => l.href === t.href)) links.push(t);
 	}
 	const known = new Set(chunks.map((c) => c.id));
-	const chosen = res.output.evidenceChunkIds.filter((id) => known.has(id));
+	const chosen = [...new Set(res.output.evidenceChunkIds.map((r) => refs.idOf.get(r.trim().toUpperCase()) ?? r.trim()))].filter((id) => known.has(id));
 	return {
 		keywordId: item.keywordId,
 		query: item.query,
@@ -201,29 +176,31 @@ async function uniqueSlug(ctx: JobContext, slug: string, postId: string): Promis
 	return candidate;
 }
 
-async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, postId: string): Promise<{ draft: Draft; stripped: PostContent["stripped"] }> {
-	const p = ctx.site.profile;
+/** The writer's system prompt: the shared rubric, the craft rules and the template guide. The reviser uses the same one. */
+export function writerSystem(p: SiteProfile, template: DraftTemplate): string {
 	const g = p.gates;
-	const chunks = await ports.evidence.byIds(ctx.db, brief.evidenceChunkIds);
-	const system = [
+	return [
 		"You are the writer for an SEO and answer-engine content team. Write one post as structured JSON blocks matching the schema. Never write HTML or Markdown links.",
-		`Rules:`,
-		`- "answer" is a direct ${g.answerMinWords} to ${g.answerMaxWords} word answer to the query, shown first. Count the words. Sections build on it; never repeat it as a "short answer" section.`,
-		`- Each knowledge chunk's id is the UUID on its "chunk id:" line (for example 3f2b8c1e-…). Cite only those ids, exactly as written; never the nonce attribute of an <untrusted_data> tag.`,
-		`- Every factual statement about the product, company or market goes in "claims" with the ids of the knowledge chunks that support it. Use only facts stated in the knowledge chunks; never invent numbers, features or prices.`,
+		rubricForWriter(g.reviewMinScore),
+		"Rules:",
+		...craftRules(g).map((r) => `- ${r}`),
+		`- ${REF_RULE}`,
+		"- Use only facts stated in the knowledge chunks; never invent features, prices, numbers, customers or results. When the chunks do not cover part of the question, say what the product does do, or leave that part out.",
 		`- "links.internal": at least ${g.minInternalLinks} links, chosen only from the internal link targets given. Use the href exactly as given.`,
 		`- "links.outbound": only to the allowed outbound domains; leave it empty when none are allowed.`,
-		`- Never state a forbidden claim or discuss a forbidden topic.`,
-		`- "slug" is lowercase words joined by single dashes. "jsonLdTypes" for this template: ${JSON_LD_HINT[brief.template]}; leave out "FAQPage" when the FAQ is empty.`,
-		`- ${TEMPLATE_GUIDE[brief.template]}`,
+		"- Never state a forbidden claim or discuss a forbidden topic.",
+		`- "slug" is lowercase words joined by single dashes. "jsonLdTypes" for this template: ${JSON_LD_HINT[template]}; leave out "FAQPage" when the FAQ is empty.`,
+		`- ${TEMPLATE_GUIDE[template]}`,
 		`- Plain tables use a {"type":"dataTable","columns":[...],"rows":[[...]]} block. An inline {"type":"cta","ctaId":"..."} block may appear once, mid-post, when it helps the reader.`,
 		`- "sources": the public pages the post relies on ({"title","url","publisher"}), only on the site's own domain or an allowed outbound domain; take them from the knowledge chunks' source pages.`,
 		`- "cta": the id of the call to action that fits this reader best, from the list given (null when none is given).`,
-		`- All text is plain text: no Markdown, no HTML.`,
-		"Plain, specific, helpful writing. No hype, no filler.",
 		UNTRUSTED_DATA_RULE,
 	].join("\n");
-	const user = [
+}
+
+/** What the writer (and the reviser) is given about the post: query, site rules, brief, links and evidence. */
+export function writerContext(brief: Brief, p: SiteProfile, refs: EvidenceRefs): string {
+	return [
 		`Query: ${JSON.stringify(brief.query)}`,
 		`Template: ${brief.template}`,
 		siteRules(p),
@@ -232,13 +209,69 @@ async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, po
 		"Internal link targets (href, anchor):",
 		JSON.stringify(brief.targetLinks),
 		"Knowledge chunks (the only evidence you may cite):",
-		evidenceBlock(chunks),
+		evidenceBlock(refs),
 	].join("\n\n");
+}
+
+/** The brief's evidence with the refs the writer cites. */
+export async function briefEvidence(ctx: JobContext, ports: ContentPorts, brief: Brief): Promise<EvidenceRefs> {
+	const found = new Map((await ports.evidence.byIds(ctx.db, brief.evidenceChunkIds)).map((c) => [c.id, c]));
+	return evidenceRefs(brief.evidenceChunkIds.flatMap((id) => found.get(id) ?? []));
+}
+
+/** Turn model output into a stored draft: citations mapped to chunk ids, no em dashes, links and CTAs on the allowlist. */
+export function finishDraft(raw: unknown, refs: EvidenceRefs, p: SiteProfile, template: DraftTemplate): { draft: Draft; stripped: { href: string; reason: string }[] } {
+	const parsed = stripEmDashes(resolveCitations(DraftSchema.parse(raw), refs));
+	const cleaned = sanitizeLinks(parsed, p);
+	return { draft: { ...cleaned.draft, template }, stripped: cleaned.stripped };
+}
+
+/** What the write job records about the draft's one lint fix round. */
+export interface WriterFix {
+	issues: LintIssue[];
+	/** Issues still there after the fix round (they go to the gates as they are). */
+	remaining: LintIssue[];
+	status: "fixed" | "skipped_budget";
+}
+
+async function writeDraft(ctx: JobContext, ports: ContentPorts, brief: Brief, postId: string): Promise<{ draft: Draft; stripped: PostContent["stripped"]; fix: WriterFix | null }> {
+	const p = ctx.site.profile;
+	const refs = await briefEvidence(ctx, ports, brief);
+	const system = writerSystem(p, brief.template);
+	const user = writerContext(brief, p, refs);
 	// The draft schema (every block type) is too large for constrained decoding, so it goes in the prompt and is validated with one retry.
 	const res = await ctx.model.call({ agent: "writer", system, messages: [{ role: "user", content: user }], schema: DraftSchema, constrained: false, maxTokens: 16000 });
-	const cleaned = sanitizeLinks(DraftSchema.parse(res.output), p);
-	const draft = { ...cleaned.draft, template: brief.template, slug: await uniqueSlug(ctx, cleaned.draft.slug, postId) };
-	return { draft, stripped: cleaned.stripped };
+	let out = finishDraft(res.output, refs, p, brief.template);
+
+	// One fix round for what would fail a gate or lose review points, found without a model call.
+	let fix: WriterFix | null = null;
+	const issues = lintDraft(out.draft, { thresholds: p.gates, refs, query: brief.query });
+	if (issues.length > 0) {
+		try {
+			const again = await ctx.model.call({
+				agent: "writer",
+				system,
+				messages: [
+					{ role: "user", content: user },
+					{ role: "assistant", content: res.text || JSON.stringify(res.output) },
+					{
+						role: "user",
+						content: `Fix these problems in your draft, change nothing else that works, and reply with the complete corrected draft as JSON only:\n${issues.map((i) => `- ${i.message}`).join("\n")}`,
+					},
+				],
+				schema: DraftSchema,
+				constrained: false,
+				maxTokens: 16000,
+			});
+			out = finishDraft(again.output, refs, p, brief.template);
+			fix = { issues, remaining: lintDraft(out.draft, { thresholds: p.gates, refs, query: brief.query }), status: "fixed" };
+		} catch (e) {
+			if (!(e instanceof BudgetExceededError)) throw e;
+			fix = { issues, remaining: issues, status: "skipped_budget" };
+		}
+	}
+	const draft = { ...out.draft, slug: await uniqueSlug(ctx, out.draft.slug, postId) };
+	return { draft, stripped: out.stripped, fix };
 }
 
 async function itemForPost(ctx: JobContext, post: PostRecord): Promise<BacklogItem> {
@@ -302,12 +335,12 @@ export function createWriteJob(ports: ContentPorts) {
 
 			if (post.state === "briefed") {
 				const brief = post.content.brief as Brief;
-				const { draft, stripped } = await writeDraft(ctx, ports, brief, post.id);
+				const { draft, stripped, fix } = await writeDraft(ctx, ports, brief, post.id);
 				post = await scope.posts.transition(post.id, "drafted", {
 					actor: ctx.actor,
 					runId: ctx.runId,
-					patch: { slug: draft.slug, title: draft.title, content: { ...post.content, draft, stripped } satisfies PostContent },
-					detail: stripped?.length ? { strippedLinks: stripped } : undefined,
+					patch: { slug: draft.slug, title: draft.title, content: { ...post.content, draft, stripped, ...(fix ? { writerFix: fix } : {}) } satisfies PostContent },
+					detail: stripped?.length || fix ? { ...(stripped?.length ? { strippedLinks: stripped } : {}), ...(fix ? { writerFix: { issues: fix.issues.map((i) => i.code), remaining: fix.remaining.map((i) => i.code), status: fix.status } } : {}) } : undefined,
 				});
 				if (item.keywordId) await ports.backlog.markUsed(scope, item.keywordId);
 			}

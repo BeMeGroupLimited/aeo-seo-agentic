@@ -251,17 +251,19 @@ describe("each gate on its own holds the post with its reason", () => {
 		expect(f[0]!.reasons.map((r) => r.code)).toEqual(["too_few_internal_links"]);
 	});
 
-	it("review: a rubric score below 8", async () => {
+	it("review: a rubric score below 8 (and below the self-revision floor)", async () => {
 		const w = await world();
-		scriptAll(w, draft(w), 6);
+		scriptAll(w, draft(w), 5);
 		await write(w.site);
-		const f = await failing(w.site, (await onlyPost(w.site)).id);
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		const f = await failing(w.site, post.id);
 		expect(f.map((x) => x.gate)).toEqual(["review"]);
-		expect(f[0]!.reasons[0]).toMatchObject({ code: "review_score_low", detail: { score: 6, min: 8 } });
+		expect(f[0]!.reasons[0]).toMatchObject({ code: "review_score_low", detail: { score: 5, min: 8 } });
 	});
 
 	it("uses the site's own thresholds from its profile", async () => {
-		const w = await world({ gates: { reviewMinScore: 9.5, minInternalLinks: 1 } });
+		const w = await world({ gates: { reviewMinScore: 9.5, minInternalLinks: 1, reviseMinScore: null } });
 		scriptAll(w, draft(w, { links: { internal: [{ href: w.cta[0]!, anchor: "Sign up" }], outbound: [] } }), 9);
 		await write(w.site);
 		const f = await failing(w.site, (await onlyPost(w.site)).id);
