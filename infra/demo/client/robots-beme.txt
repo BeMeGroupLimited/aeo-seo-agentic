@@ -1,0 +1,33 @@
+# Demo stand-in for bemeapp.ai/robots.txt: the lines BeMe adds for its blog
+# (apps/site/HOOKUP.md). The rest of a real robots.txt stays as it is.
+User-agent: *
+Allow: /blog/
+
+User-agent: GPTBot
+Allow: /blog/
+
+User-agent: OAI-SearchBot
+Allow: /blog/
+
+User-agent: ChatGPT-User
+Allow: /blog/
+
+User-agent: ClaudeBot
+Allow: /blog/
+
+User-agent: Claude-SearchBot
+Allow: /blog/
+
+User-agent: Claude-User
+Allow: /blog/
+
+User-agent: PerplexityBot
+Allow: /blog/
+
+User-agent: Perplexity-User
+Allow: /blog/
+
+User-agent: Google-Extended
+Allow: /blog/
+
+Sitemap: https://bemeapp.ai/blog/sitemap.xml

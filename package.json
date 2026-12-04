@@ -15,7 +15,12 @@
     "spike:up": "sh infra/spike/scripts/up.sh",
     "spike:down": "sh infra/spike/scripts/down.sh",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo:up": "sh infra/demo/scripts/up.sh",
+    "demo:down": "sh infra/demo/scripts/down.sh",
+    "demo:assets": "sh infra/demo/scripts/fetch-client-assets.sh",
+    "demo:seed": "node infra/demo/scripts/seed-demo-posts.ts",
+    "test:demo": "vitest run --config vitest.demo.config.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
