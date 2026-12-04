@@ -168,7 +168,7 @@ A standalone, internal, multi-tenant engine (an internal SaaS) run by KDI:
 - **Jobs:** scheduling in the site's time zone, idempotency keys, retry with backoff, and a budget guard before every model call.
 - **Model router:** a single entry point for model calls. Default model Claude Sonnet 5.5 (`claude-sonnet-5-5`) for all agents, swappable per agent by configuration. Records tokens and cost to runs.
 - **Secrets:** per-site encrypted secrets (AES-GCM envelope with key versioning). Only adapters can read them, and they are never put in prompts.
-- **Admin UI:** site setup, knowledge, weekly approval, held queue, digest, spend, pause and unpublish. TOTP login.
+- **Admin UI:** site setup, knowledge, weekly approval, held queue, digest, spend, pause and unpublish. TOTP login. It is built API-first, one thin slice per milestone (see Milestone order), not as a separate milestone.
 - **Content API (later, level C):** read-only per-site JSON, plus signed revalidate webhooks to the client.
 
 ### Key interfaces and contracts
@@ -237,12 +237,12 @@ Isolation is enforced in the data-access layer, so that no query can run without
 
 ### Milestone order
 
-- **M0:** EmDash spike. Serve under a path behind a rewrite, custom JSON-LD and sitemap in the theme, a per-site Author token. If it fails, Payload replaces EmDash behind `ContentStore`.
-- **M1:** core, sites and knowledge.
-- **M2:** research and approval.
-- **M3:** write, check and publish to BeMe's staging path.
-- **M4:** measurement and feedback.
-- **M5:** Coinfiliate onboarding with no engine code change.
+- **M0:** EmDash spike. Serve under a path behind a rewrite, custom JSON-LD and sitemap in the theme, a per-site Author token. If it fails, Payload replaces EmDash behind `ContentStore`. UI: a bare reader theme only, enough to prove canonical, JSON-LD and sitemap.
+- **M1:** core, sites and knowledge. Admin UI: TOTP login, site setup and profile, knowledge view, brand pack editing. Most of M1 can run on seeded data through the API.
+- **M2:** research and approval. Admin UI: the weekly approval screen (browser-tested). This is the first screen that must be finished.
+- **M3:** write, check and publish to BeMe's staging path. Admin UI: held queue with edit and release (browser-tested), daily digest, spend against budget, pause switch, one-click unpublish. Reader UI: the full EmDash theme, six page types, per-site theme from the profile.
+- **M4:** measurement and feedback. Admin UI: metrics and citation views, merge and noindex with undo, the read-only client report.
+- **M5:** Coinfiliate onboarding with no engine code change. No new UI: a second site is profile data only.
 
 ## Testing Decisions
 
