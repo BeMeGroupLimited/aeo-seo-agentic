@@ -29,11 +29,18 @@ From Jakub Krehel, ["Less is more, more or less"](https://jakub.kr/writing/less-
 8. **Every state designed.** Empty, loading, error and long-content states ship with the screen, on mobile as well as desktop.
 9. **Accessible by default.** WCAG AA contrast, visible focus, keyboard reachable, system font unless a site profile says otherwise.
 
+## Visual system
+
+- Type: Inter Variable, self-hosted, with `cv11`, `ss01`, `ss03` and tabular numbers. Body 14/20, secondary 13/18, page title 22/28 at 600 with -0.015em tracking. Hierarchy comes from weight and spacing, not size jumps.
+- Colour: one cool neutral ramp in oklch, ink-black primary actions, and one restrained accent used only for focus, selection and links. Status colours are muted and always paired with text.
+- Space and shape: 8 px base, controls 8 px radius, surfaces 12 px. Shadows only on popovers and menus. Hairline dividers instead of boxes.
+- Density: calm, like a well-made native app. Actions appear where the eye already is (row actions on hover, focus or selection; always visible on touch).
+
 ## Process for each screen
 
-1. Pull three to five references for the pattern from Mobbin (the API key lives outside this repo).
+1. Load every design skill listed below and read this file and the essay above. No external reference galleries (owner decision 2026-12-04: no Mobbin).
 2. Sketch the screen around its one job. Cut until nothing more can go.
-3. Build it as a working prototype against the real API, then review it on mobile and desktop.
-4. Run the antislop Delivery Gate before calling it done.
+3. Build it against the real API, then screenshot it at 1440 and 390 and review it critically against this file. Iterate at least twice.
+4. Run the antislop Delivery Gate and report each item before calling it done.
 
-Agent skills to load for UI work: `apple-design`, `antislop`, `animate`, `interfaces:better-writing`, `interfaces:better-ui`, `interfaces:better-typography`, `interfaces:better-motion`, `interfaces:better-layout`.
+Agent skills to load for UI work: `apple-design`, `antislop`, `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `antislop-copywriting`, `animate`, `emil-design-eng`, `emil-ui-polish`, `emil-design-foundations`, `emil-typography`, `emil-color`, `emil-surfaces`, `emil-component-design`, `emil-forms-and-inputs`, `emil-touch-and-accessibility`, `emil-unslop-design`, `emil-unslop-writing`, `interfaces:better-interface`, `interfaces:better-layout`, `interfaces:better-typography`, `interfaces:better-colors`, `interfaces:better-ui`, `interfaces:better-motion`, `interfaces:better-writing`, `interfaces:better-accessibility`.
