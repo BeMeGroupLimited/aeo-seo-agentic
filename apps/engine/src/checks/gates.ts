@@ -326,7 +326,7 @@ export async function reviewGate(g: GateContext): Promise<GateOutcome> {
 		`Query: ${JSON.stringify(query)}`,
 		`Template: ${g.draft.template}`,
 		`Site: ${p.name} (${p.domain}). Calls to action (id: label): ${ctas}.`,
-		`The theme renders the post's "cta" as a call-to-action box after the body${shownCta ? ` (${JSON.stringify([shownCta.title, shownCta.text, shownCta.label].filter(Boolean).join(" / "))})` : ""}; the body text does not need to repeat it.`,
+		`The theme renders the post's "cta" as a call-to-action box after the body${shownCta ? ` (${JSON.stringify([shownCta.title, shownCta.text, shownCta.label].filter(Boolean).join(" / "))})` : ""}; the body text does not need to repeat it, and one inline "cta" block mid-post is also allowed.`,
 		`Knowledge chunks the post may rely on:\n${untrusted("knowledge", chunks.map((c) => `- ${c.text}`).join("\n") || "(none)")}`,
 		`Post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
 	].join("\n\n");
