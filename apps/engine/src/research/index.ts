@@ -25,7 +25,7 @@ import { DEFAULT_SCHEDULES } from "../jobs/schedules.ts";
 import { defineJob, type JobContext } from "../jobs/types.ts";
 import { retrieve } from "../knowledge/index.ts";
 import { loadResearchContext, type ResearchContext } from "./context.ts";
-import { FIT_K, templateFit, type Retrieve } from "./fit.ts";
+import { commonTokens, FIT_K, templateFit, type Retrieve } from "./fit.ts";
 import { discoverPrompt, gapPrompt, SYSTEM, webSearchTool } from "./prompts.ts";
 import { computeScore, factCoverage } from "./score.ts";
 import { DiscoveryOutputSchema, GapOutputSchema } from "./schemas.ts";
@@ -223,13 +223,14 @@ export function createResearchJob(opts: { loadContext?: (db: Ctx["db"]) => Promi
 			// Template fit: a stats/compare/best post only when the knowledge can support it.
 			const fromKnowledge: Retrieve = async (q) => (await retrieve(ctx.db, q, { k: FIT_K, evidenceOnly: true })).map((c) => ({ id: c.id, text: c.text }));
 			const fromFacts: Retrieve = async () => ctxInfo.productFacts.map((text, i) => ({ id: `fact-${i}`, text }));
+			const common = commonTokens(ctxInfo.productFacts);
 			for (const [c, s] of ranked) {
 				let fit;
 				try {
-					fit = await templateFit(c.question, c.template, fromKnowledge);
+					fit = await templateFit(c.question, c.template, fromKnowledge, { common });
 				} catch (e) {
 					ctx.log("template fit: knowledge retrieval failed, using product facts", { reason: (e as Error).message });
-					fit = await templateFit(c.question, c.template, fromFacts);
+					fit = await templateFit(c.question, c.template, fromFacts, { common });
 				}
 				s.breakdown = { ...s.breakdown, templateFit: fit };
 				c.template = fit.assigned;
