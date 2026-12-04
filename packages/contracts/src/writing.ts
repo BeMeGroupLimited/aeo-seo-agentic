@@ -29,6 +29,12 @@ export const GateThresholdsSchema = z.object({
 	minInternalLinks: z.int().min(0).max(50).default(3),
 	/** review: rubric score out of 10 from a separate model call (agent `reviewer`). */
 	reviewMinScore: z.number().min(0).max(10).default(8),
+	/**
+	 * review: when review is the only failing gate and the score is at least
+	 * this, check-and-publish revises the draft once from the reviewer's notes
+	 * and re-runs all five gates. null turns the self-revision off.
+	 */
+	reviseMinScore: z.number().min(0).max(10).nullable().default(6),
 });
 export type GateThresholds = z.infer<typeof GateThresholdsSchema>;
 

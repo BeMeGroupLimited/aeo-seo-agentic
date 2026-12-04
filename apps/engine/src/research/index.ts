@@ -8,8 +8,9 @@
  *      forum threads, competitor FAQs), keeping the source URLs;
  *   3. drop forbidden topics, rejected and duplicate questions (normalised text plus token overlap), merge
  *      duplicates found in the same batch;
- *   4. check each survivor against the web (strong answer pages? competitors cited? do we have a page?)
- *      and score it with the transparent formula in score.ts;
+ *   4. check each survivor against the web (strong exact-answer pages? competitors cited? people asking it?
+ *      do we have a page?) and score it with the transparent formula in score.ts (ai-gap-v2: AI gap, demand
+ *      across distinct asking places, product fit with intent, specificity, coverage by our product facts);
  *   5. store the top 15-25 as `new` keywords with their score breakdown, then tell Slack if the site has a
  *      `slack-webhook` secret.
  * Public interface: `jobs`, `createResearchJob({ loadContext })`, `ResearchContext`, `computeScore`.
@@ -22,12 +23,12 @@ import { DEFAULT_SCHEDULES } from "../jobs/schedules.ts";
 import { defineJob, type JobContext } from "../jobs/types.ts";
 import { loadResearchContext, type ResearchContext } from "./context.ts";
 import { discoverPrompt, gapPrompt, SYSTEM, webSearchTool } from "./prompts.ts";
-import { computeScore } from "./score.ts";
+import { computeScore, factCoverage } from "./score.ts";
 import { DiscoveryOutputSchema, GapOutputSchema } from "./schemas.ts";
 import { cleanText, forbiddenTopicIn, hostOf, isNearDuplicate, isOwnHost, similarity } from "./text.ts";
 
 export { loadResearchContext, type ResearchContext } from "./context.ts";
-export { AI_GAP_WEIGHTS, COMPETITOR_BOOST, computeScore, FORMULA_VERSION, RANK_WEIGHTS } from "./score.ts";
+export { AI_GAP_WEIGHTS, COMPETITOR_BOOST, computeScore, factCoverage, FORMULA_VERSION, INTENT_VALUE, RANK_WEIGHTS } from "./score.ts";
 export * from "./text.ts";
 
 export const ResearchInputSchema = z.object({
@@ -98,7 +99,7 @@ function toGapResults(site: { domain: string }, raw: z.infer<typeof GapOutputSch
 		const domain = hostOf(url);
 		if (!domain || out.some((x) => x.url === url)) continue;
 		const own = isOwnHost(domain, site.domain);
-		out.push({ url, domain, strongAnswer: r.strongAnswer, competitor: r.competitor && !own, own });
+		out.push({ url, domain, strongAnswer: r.strongAnswer, exact: r.exact, competitor: r.competitor && !own, own, asking: r.asking && !own });
 		if (out.length >= MAX_RESULTS) break;
 	}
 	return out;
@@ -188,7 +189,18 @@ export function createResearchJob(opts: { loadContext?: (db: Ctx["db"]) => Promi
 						if (!a) unassessed.add(c);
 						const similarPost = postTitles.some((t) => similarity(c.question, t) >= SIMILAR_POST);
 						const note = a ? cleanText(a.note, 500) || null : "not checked against the web";
-						scored.set(c, { breakdown: computeScore({ results: toGapResults(profile, a), similarPost, sourceDomains: sourceDomains(c), fit: c.fit, note }) });
+						scored.set(c, {
+							breakdown: computeScore({
+								question: c.question,
+								intent: c.intent,
+								results: toGapResults(profile, a),
+								similarPost,
+								sources: c.sources,
+								fit: c.fit,
+								factCoverage: factCoverage(c.question, ctxInfo.productFacts),
+								note,
+							}),
+						});
 					});
 				}
 			}

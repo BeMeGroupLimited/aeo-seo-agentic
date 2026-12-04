@@ -39,8 +39,13 @@ export function questions(n: number, offset = 0): FakeQuestion[] {
 }
 
 export interface GapSpec {
+	/** Strong pages answering exactly this question. */
 	strong?: number;
+	/** Strong pages on a broader topic (not exact). */
+	broad?: number;
 	competitors?: number;
+	/** Forum threads where people ask it. */
+	asking?: number;
 	own?: boolean;
 	note?: string;
 }
@@ -57,9 +62,11 @@ export function scriptResearch(t: TestEngine, site: { profile: { domain: string 
 			assessments: lines.map(({ id, question }) => {
 				const g = gap(question);
 				const results = [
-					...Array.from({ length: g.strong ?? 1 }, (_, i) => ({ url: `https://publisher${i}.example.net/answer`, strongAnswer: true, competitor: false })),
-					...Array.from({ length: g.competitors ?? 1 }, (_, i) => ({ url: `https://rival${i}.example.com/faq`, strongAnswer: false, competitor: true })),
-					...(g.own ? [{ url: `https://${site.profile.domain}/blog/ours`, strongAnswer: true, competitor: false }] : []),
+					...Array.from({ length: g.strong ?? 1 }, (_, i) => ({ url: `https://publisher${i}.example.net/answer`, strongAnswer: true, exact: true, competitor: false, asking: false })),
+					...Array.from({ length: g.broad ?? 0 }, (_, i) => ({ url: `https://guide${i}.example.net/guide`, strongAnswer: true, exact: false, competitor: false, asking: false })),
+					...Array.from({ length: g.competitors ?? 1 }, (_, i) => ({ url: `https://rival${i}.example.com/faq`, strongAnswer: false, exact: false, competitor: true, asking: false })),
+					...Array.from({ length: g.asking ?? 0 }, (_, i) => ({ url: `https://community${i}.example.org/t/${id}`, strongAnswer: false, exact: true, competitor: false, asking: true })),
+					...(g.own ? [{ url: `https://${site.profile.domain}/blog/ours`, strongAnswer: true, exact: true, competitor: false, asking: false }] : []),
 				];
 				return { id, note: g.note ?? "an opening", results };
 			}),
