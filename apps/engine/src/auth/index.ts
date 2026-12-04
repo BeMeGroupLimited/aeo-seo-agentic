@@ -71,6 +71,13 @@ export function createAuth(deps: { db: Database; envelope: Envelope; clock: Cloc
 			return { otpauthUri: generateURI({ issuer: ISSUER, label: email.toLowerCase(), secret }), secret };
 		},
 
+		/** The otpauth URI of an existing operator, to add it to an authenticator app again (local demo only). */
+		async otpauthUri(email: string): Promise<string> {
+			const op = await db.operators.findByEmail(email);
+			if (!op) throw new Error(`no operator ${email}`);
+			return generateURI({ issuer: ISSUER, label: op.email.toLowerCase(), secret: envelope.open(op.totpSecret, aadFor(op.email)) });
+		},
+
 		/** The current code for an operator (local demo and tests only; the CLI refuses in production). */
 		async currentCode(email: string): Promise<string> {
 			const op = await db.operators.findByEmail(email);

@@ -2,6 +2,7 @@
 //
 //   operator                       create the local operator once, print sign-in help
 //   code                           print the operator's current TOTP code (local only)
+//   otpauth                        print the operator's otpauth URI again, to re-add it to an authenticator app (secret)
 //   admin                          run a second API on 127.0.0.1:18301 with one-click dev login
 //   status                         sites, their store status and URLs
 //   provision <site> [--port N]    give a site its EmDash: database + role, container,
@@ -585,6 +586,17 @@ async function operator() {
 	}
 }
 
+/** Print the operator's otpauth URI again (it is a secret: local terminal only, never paste it anywhere). */
+async function otpauth() {
+	const e = await engine();
+	try {
+		const email = (e.env.MVP_OPERATOR_EMAIL || "operator@kdi.local").toLowerCase();
+		console.log(await createAuth({ db: e.db, envelope: e.envelope, clock: systemClock }).otpauthUri(email));
+	} finally {
+		await e.close();
+	}
+}
+
 async function code() {
 	const e = await engine();
 	try {
@@ -667,6 +679,8 @@ if (isMain) {
 				return operator();
 			case "code":
 				return code();
+			case "otpauth":
+				return otpauth();
 			case "admin":
 				return admin();
 			case "status":
@@ -686,7 +700,7 @@ if (isMain) {
 				}
 			}
 			default:
-				throw new Error("usage: mvp.ts operator|code|admin|status|provision|deprovision|seed-beme|render");
+				throw new Error("usage: mvp.ts operator|code|otpauth|admin|status|provision|deprovision|seed-beme|render");
 		}
 	};
 	run().catch((err) => {
