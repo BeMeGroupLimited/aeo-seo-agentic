@@ -205,6 +205,17 @@ export function keywordsRepo(ex: Executor, siteId: string) {
 			});
 		},
 
+		/** approved/rejected → new (the operator's undo). Reopening a new keyword changes nothing. */
+		async reopen(id: string, now: Date): Promise<Keyword> {
+			return ex.transaction(async (tx) => {
+				const current = await lock(tx, id);
+				if (current.status === "used") throw new ConflictError("this keyword was already taken by the writer");
+				if (current.status === "new") return toKeyword(current);
+				const [row] = await tx.update(keywords).set({ status: "new", approvedAt: null, updatedAt: now }).where(mine(id)).returning();
+				return toKeyword(row!);
+			});
+		},
+
 		async backlog(limit = 200): Promise<Keyword[]> {
 			const rows = await ex
 				.select()

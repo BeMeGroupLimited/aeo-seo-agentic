@@ -4,7 +4,7 @@
  *
  * Public interface (all take the site-scoped data handle, e.g. `ctx.db`):
  *   listKeywords(scope, query)             ranked list plus counts per status
- *   approve / reject / edit(scope, id, …)  one request each, returns the updated keyword
+ *   approve / reject / reopen / edit(scope, id, …)  one request each, returns the updated keyword
  *   bulk(scope, { action, ids }, …)        approve or reject many; failures are listed, not thrown
  *   backlog(scope)                         approved keywords in the order the writer takes them
  *   nextFromBacklog(scope, { takenBy })    the writer's pick; marks it `used`, idempotent per `takenBy`
@@ -55,6 +55,13 @@ export async function reject(scope: SiteScope, id: string, w: Who): Promise<Keyw
 	const before = await scope.keywords.get(id);
 	const k = await scope.keywords.reject(id, when(w));
 	return before.status === "rejected" ? k : audited(scope, w, "keyword.rejected", k, { from: before.status });
+}
+
+/** Undo a decision: approved or rejected → new, back in the review list. */
+export async function reopen(scope: SiteScope, id: string, w: Who): Promise<Keyword> {
+	const before = await scope.keywords.get(id);
+	const k = await scope.keywords.reopen(id, when(w));
+	return before.status === "new" ? k : audited(scope, w, "keyword.reopened", k, { from: before.status });
 }
 
 export async function edit(scope: SiteScope, id: string, patch: KeywordEditRequest, w: Who): Promise<Keyword> {
