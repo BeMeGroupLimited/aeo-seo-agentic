@@ -308,8 +308,12 @@ export function createWriteJob(ports: ContentPorts) {
 				item = { keywordId: kw.id, query: kw.question, template: (kw.template ?? "answer") as DraftTemplate };
 				post = await scope.posts.findByKeyword(kw.id);
 			} else {
-				// list() is newest first, so the last one is the oldest unfinished post.
-				post = (await scope.posts.list({ states: ["approved", "briefed"], limit: 50 })).at(-1) ?? null;
+				// The oldest unfinished post that no other running write holds (list() is newest first).
+				post = null;
+				for (const p of (await scope.posts.list({ states: ["approved", "briefed"], limit: 50 })).reverse()) {
+					post = await scope.posts.claimForWriter(p.id, ctx.runId);
+					if (post) break;
+				}
 				if (!post) {
 					item = await ports.backlog.next(scope, { takenBy: `write-${ctx.runId}`, actor: ctx.actor, runId: ctx.runId });
 					if (!item) return { status: "backlog-empty" };
@@ -321,7 +325,13 @@ export function createWriteJob(ports: ContentPorts) {
 				if (item) await ports.backlog.markUsed(scope, item.keywordId);
 				return { status: "already-written", postId: post.id, state: post.state };
 			}
-			post ??= await scope.posts.create({ state: "approved", keywordId: item!.keywordId, title: item!.query, actor: ctx.actor, runId: ctx.runId });
+			if (post) {
+				// Another write that is still running holds this post: leave it to that run.
+				const claimed = await scope.posts.claimForWriter(post.id, ctx.runId);
+				if (!claimed) return { status: "in-progress", postId: post.id, state: post.state };
+				post = claimed;
+			}
+			post ??= await scope.posts.create({ state: "approved", keywordId: item!.keywordId, title: item!.query, content: { writerRun: ctx.runId }, actor: ctx.actor, runId: ctx.runId });
 			if (post.state === "candidate") post = await scope.posts.transition(post.id, "approved", { actor: ctx.actor, runId: ctx.runId });
 			item ??= await itemForPost(ctx, post);
 
