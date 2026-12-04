@@ -23,10 +23,10 @@ ANTHROPIC_API_KEY=… pnpm mvp:up     # or set it in your shell first
 
 ## Signing in
 
-`pnpm mvp:up` creates the operator `operator@kdi.local` once and prints its `otpauth://` URI (scan it into an authenticator app). `pnpm mvp:code` prints the current 6-digit code (local only).
+`pnpm mvp:up` creates the operator `operator@kdi.local` once and prints its `otpauth://` URI (scan it into an authenticator app). `pnpm mvp:otpauth` prints it again (a secret: your own screen only). `pnpm mvp:code` prints the current 6-digit code (local only).
 
 - `http://127.0.0.1:18300/`: the admin and API, email + code.
-- One-click dev login: `pnpm mvp:admin` starts a second API on `127.0.0.1:18301` with `ADMIN_DEV_LOGIN=1` (dev login needs a 127.0.0.1 bind, so it is off inside the container). Open `http://127.0.0.1:18301/`.
+- One-click dev login: `pnpm mvp:admin` starts a second API on `127.0.0.1:18301` with `ADMIN_DEV_LOGIN=1` (dev login needs a 127.0.0.1 bind, so it is off inside the container); it builds `apps/admin/dist` first if the checkout has none. Open `http://127.0.0.1:18301/`.
 
 ## Port map (127.0.0.1 only)
 
@@ -59,7 +59,7 @@ Request flow: `bemeapp.ai/blog/x` (`127.0.0.1:18310/blog/x`) → client stand-in
    3. adds the client stand-in listener (next free port from 18311; `--port` to choose);
    4. starts the container and waits for health (the first request runs EmDash's migrations and the posts schema);
    5. mints the engine's Author user and token by SQL in the site's database (EmDash mints tokens only for the calling Admin, emdash#2358) and stores the token in the engine's encrypted per-site secrets (`emdash-author-token`); the raw token never touches disk;
-   6. sets the profile's `store.baseUrl` to `http://engine-edge:8001/s/<slug>` and checks the token works.
+   6. sets the profile's `store.baseUrl` to `http://engine-edge:8001/s/<slug>` and `store.viewBaseUrl` to the stand-in (`http://127.0.0.1:<port>`, where the admin's "View on site" opens), and checks the token works.
 
    It is idempotent: running it again re-renders, restarts if needed and rotates the token.
 3. `pnpm site:deprovision <site>` removes the container, stand-in and token and clears `store.baseUrl`; the database stays unless `--purge`.

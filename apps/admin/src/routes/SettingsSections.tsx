@@ -249,7 +249,7 @@ export function RulesSection({ work, set, errors }: Props) {
 		<>
 			<FormSection title="What posts may say" id="rules-say">
 				<ListField label="Forbidden claims" items={work.forbiddenClaims} onChange={(v) => set({ ...work, forbiddenClaims: v })} errors={errors} path="forbiddenClaims" addLabel="Add a forbidden claim" multiline />
-				<ListField label="Forbidden topics" items={work.forbiddenTopics} onChange={(v) => set({ ...work, forbiddenTopics: v })} errors={errors} path="forbiddenTopics" addLabel="Add a forbidden topic" short />
+				<ListField label="Forbidden topics" items={work.forbiddenTopics} onChange={(v) => set({ ...work, forbiddenTopics: v })} errors={errors} path="forbiddenTopics" addLabel="Add a forbidden topic" multiline />
 				<ListField label="Allowed outbound domains" items={work.allowedOutboundDomains} onChange={(v) => set({ ...work, allowedOutboundDomains: v.map((x) => x.toLowerCase()) })} errors={errors} path="allowedOutboundDomains" addLabel="Add a domain" placeholder="example.com" short />
 			</FormSection>
 			<FormSection title="Checks" id="rules-checks">

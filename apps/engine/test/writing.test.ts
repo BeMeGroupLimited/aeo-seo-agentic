@@ -642,3 +642,39 @@ describe("writing a keyword by id", () => {
 		expect((await scope.keywords.backlog()).map((k) => k.question)).toEqual(["a second daily habit question"]);
 	});
 });
+
+describe("writes that overlap", () => {
+	it("a write started while another is still briefing never works on the same post: each takes its own keyword (live bug 2026-12-04)", async () => {
+		const w = await world();
+		const scope = t.db.forSite(w.site.id);
+		await approveKeyword(w.site, "a second daily habit question");
+		scriptAll(w, (n) =>
+			draft(w, { slug: `overlap-${n}`, title: `Overlap ${n}`, sections: [{ heading: `Part ${n}`, blocks: [{ type: "paragraph", text: n ? "Second post body about streaks and momentum." : "First post body about small starts." }] }] }),
+		);
+		// Hold the first write at its briefer call, as a slow model call does in production.
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		const port = t.model.port;
+		const complete = port.complete.bind(port);
+		let briefs = 0;
+		port.complete = async (req) => {
+			if (req.agent === "briefer" && briefs++ === 0) await gate;
+			return complete(req);
+		};
+		try {
+			const first = write(w.site);
+			await expect.poll(async () => (await scope.posts.list()).length).toBe(1);
+			const second = await write(w.site);
+			release();
+			const one = await first;
+			expect([one.run.status, second.run.status]).toEqual(["succeeded", "succeeded"]);
+			const posts = await scope.posts.list();
+			expect(posts).toHaveLength(2);
+			expect(new Set(posts.map((p) => p.keywordId)).size).toBe(2);
+			expect(posts.every((p) => p.state === "published")).toBe(true);
+		} finally {
+			port.complete = complete;
+			release();
+		}
+	});
+});

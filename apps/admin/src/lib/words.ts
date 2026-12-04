@@ -237,6 +237,9 @@ export function duration(run: Pick<Run, "startedAt" | "finishedAt">): string | n
 
 // --- audit
 
+/** A keyword's question in curly quotes, or "a keyword" when the entry has none. */
+const quoted = (q: unknown) => (typeof q === "string" && q.trim() ? `“${q.trim()}”` : "a keyword");
+
 /** "Published", "Added a note"; the subject (post title) is shown beside it. */
 export function auditWords(e: AuditEntry): string {
 	const a = e.action;
@@ -258,7 +261,17 @@ export function auditWords(e: AuditEntry): string {
 		"post.edited": "Edited the draft of",
 		"post.linked": "Added links to",
 		"post.release-refused": "Couldn't release",
-		"publish.blocked": "Publishing blocked",
+		"post.revised": "Revised once from the review of",
+		"post.revision-not-kept": "Kept the first draft over the revision of",
+		"site.store-provisioned": "Connected the blog",
+		"site.store-deprovisioned": "Disconnected the blog",
+		"publish.blocked": d.reason === "paused" ? "Not published while paused:" : d.reason === "daily_cap" ? "Not published, daily cap reached:" : "Publishing blocked",
+		"keyword.approved": `Approved ${quoted(d.question)}`,
+		"keyword.rejected": `Rejected ${quoted(d.question)}`,
+		"keyword.reopened": `Put ${quoted(d.question)} back in To review`,
+		"keyword.edited": `Edited ${quoted(d.question)}`,
+		"keyword.taken": `Started writing ${quoted(d.question)}`,
+		"keyword.released": `Put ${quoted(d.question)} back in the backlog`,
 		"brand-pack.drafted": "Drafted the brand pack",
 		"brand-pack.edited": "Edited the brand pack",
 		"brand-pack.approved": "Approved the brand pack",

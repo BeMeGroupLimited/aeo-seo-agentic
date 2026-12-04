@@ -135,6 +135,30 @@ function BlockEditor({ block: b, path, errors, onChange }: { block: Block; path:
 				)}
 			</FormRow>
 		);
+	if (b.type === "steps")
+		// Each step's name and text are editable (a gate can flag a sentence inside a step); the
+		// number and order of steps stay as the writer made them.
+		return (
+			<FormRow label={b.title ? `Steps: ${b.title}` : "Steps"} as="group" error={errors[`${path}.items`]}>
+				{() => (
+					<ol className="list-field-items">
+						{b.items.map((item, i) => {
+							const set = (patch: Partial<typeof item>) => onChange({ ...b, items: b.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+							const nameErr = errors[`${path}.items.${i}.name`];
+							const textErr = errors[`${path}.items.${i}.text`];
+							return (
+								<li key={i} className="list-field-item step-field">
+									<input className="input" aria-label={`Step ${i + 1} name`} value={item.name} maxLength={120} aria-invalid={nameErr ? true : undefined} onChange={(e) => set({ name: e.target.value })} />
+									{nameErr ? <FieldError id={`${id}-${i}-name`}>{nameErr}</FieldError> : null}
+									<TextArea rows={2} aria-label={`Step ${i + 1}`} value={item.text} maxLength={800} aria-invalid={textErr ? true : undefined} onChange={(e) => set({ text: e.target.value })} />
+									{textErr ? <FieldError id={`${id}-${i}-text`}>{textErr}</FieldError> : null}
+								</li>
+							);
+						})}
+					</ol>
+				)}
+			</FormRow>
+		);
 	if (b.type === "callout" && b.text !== undefined)
 		return (
 			<FormRow label={b.title ? `Note: ${b.title}` : "Note"} htmlFor={id} error={errors[`${path}.text`]}>

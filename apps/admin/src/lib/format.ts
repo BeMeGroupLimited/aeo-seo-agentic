@@ -83,3 +83,19 @@ export function monthName(month: string): string {
 }
 
 export const plural = (n: number, one: string, many: string) => (new Intl.PluralRules(locale).select(n) === "one" ? one : many);
+
+/**
+ * Where to open a page of the site's blog: its canonical URL, or the same path on the site's
+ * `store.viewBaseUrl` (a local stand-in or staging host) when one is set.
+ */
+export function viewUrl(site: { profile: { domain: string; store: { viewBaseUrl?: string | null } } }, url: string): string {
+	const base = site.profile.store.viewBaseUrl;
+	if (!base) return url;
+	try {
+		const u = new URL(url);
+		if (u.hostname !== site.profile.domain && u.hostname !== `www.${site.profile.domain}`) return url;
+		return `${base.replace(/\/$/, "")}${u.pathname}${u.search}${u.hash}`;
+	} catch {
+		return url;
+	}
+}

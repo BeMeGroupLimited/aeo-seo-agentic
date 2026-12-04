@@ -202,6 +202,12 @@ export const SiteProfileSchema = z.object({
 		.object({
 			kind: z.literal("emdash").default("emdash"),
 			baseUrl: z.url().nullable().default(null),
+			/**
+			 * Where people can open the blog when that is not yet the site's own domain: a local
+			 * stand-in or a staging host (set by `pnpm site:provision`). The admin's "View on site"
+			 * links go here; canonical URLs, sitemaps and JSON-LD always use the domain.
+			 */
+			viewBaseUrl: z.url().nullable().default(null),
 		})
 		.prefault({}),
 });

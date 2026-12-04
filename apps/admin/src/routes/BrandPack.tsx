@@ -229,7 +229,7 @@ function BrandPackScreen({ site }: { site: Site }) {
 
 			<FormSection title="Suggested rules" id="bp-rules">
 				<ListField label="Forbidden claims" items={work.suggestedForbiddenClaims} onChange={(v) => set("suggestedForbiddenClaims", v)} errors={errors} path="suggestedForbiddenClaims" addLabel="Add a forbidden claim" multiline />
-				<ListField label="Forbidden topics" items={work.suggestedForbiddenTopics} onChange={(v) => set("suggestedForbiddenTopics", v)} errors={errors} path="suggestedForbiddenTopics" addLabel="Add a forbidden topic" short />
+				<ListField label="Forbidden topics" items={work.suggestedForbiddenTopics} onChange={(v) => set("suggestedForbiddenTopics", v)} errors={errors} path="suggestedForbiddenTopics" addLabel="Add a forbidden topic" multiline />
 			</FormSection>
 
 			{dirty ? (
