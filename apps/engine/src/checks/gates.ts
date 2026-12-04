@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { PostRecord } from "../db/repos/posts.ts";
 import type { JobContext } from "../jobs/types.ts";
 import { untrusted, UNTRUSTED_DATA_RULE } from "../model/untrusted.ts";
-import { rubricForReviewer } from "./rubric.ts";
+import { rubricForReviewer, UNSUPPORTED_RULE } from "./rubric.ts";
 import { briefOf, classifyLink, draftBlocks, draftOf, draftText, urlsInText, wordCount } from "../writing/content.ts";
 import type { ContentPorts } from "../writing/ports.ts";
 
@@ -304,6 +304,8 @@ export const ReviewSchema = z.object({
 	summary: z.string(),
 	/** Concrete edits that would bring the post to the publish score (used by the one self-revision). */
 	fixes: z.array(z.string()).optional(),
+	/** Statements of fact the knowledge chunks do not support, quoted. Any entry is a factual risk. */
+	unsupported: z.array(z.string()).optional(),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
@@ -320,8 +322,43 @@ export const ReReviewSchema = z.object({
 	summary: z.string(),
 	/** Edits still needed: listed fixes not fully done, and fixes for severe new issues only. */
 	fixes: z.array(z.string()),
+	/** Statements of fact the knowledge chunks do not support, quoted. Any entry is a factual risk. */
+	unsupported: z.array(z.string()).optional(),
 });
 export type ReReview = z.infer<typeof ReReviewSchema>;
+
+/**
+ * An accuracy slip is never minor. A statement the knowledge does not support
+ * ("goes slightly beyond the chunks", an extra detail, a stronger promise) is a
+ * factual risk, whatever kind the reviewer gave it: listed in "unsupported", or
+ * a new issue under accuracy or worded as unsupported.
+ */
+const UNSUPPORTED_WORDING = /\b(beyond (what )?the (knowledge|chunks?|evidence)|not (supported|backed|stated|in the (knowledge|chunks?|evidence))|unsupported|unverified|invent(ed|s)?|no chunk)\b/i;
+
+export function isFactualRisk(issue: { criterion: string; issue: string; kind: string; why: string }): boolean {
+	return issue.kind === "factual_risk" || issue.criterion.trim().toLowerCase() === "accuracy" || UNSUPPORTED_WORDING.test(`${issue.issue} ${issue.why}`);
+}
+
+const quoted = (list: string[] | undefined) => (list ?? []).map((s) => s.trim()).filter((s) => s.length > 0);
+
+/**
+ * The hard limits on a reviewer's overall score, applied after the model:
+ * one criterion at 5 or less caps the overall at 6 (the rubric's rule), and
+ * any unsupported statement caps it below the publish score (at most 6), so a
+ * post that states something the knowledge does not support is never published
+ * on its average.
+ */
+export function cappedScore(score: number, criteria: { score: number }[], unsupported: number, min: number): number {
+	const cap = Math.min(6, min - 1);
+	if (unsupported > 0 || criteria.some((c) => c.score <= 5)) return Math.min(score, cap);
+	return score;
+}
+
+/** Each unsupported statement becomes a fix the one revision must make. */
+function withUnsupportedFixes(fixes: string[], unsupported: string[]): string[] {
+	const extra = unsupported.filter((u) => !fixes.some((f) => f.includes(u))).map((u) => `Remove or rewrite this statement so the knowledge supports it: ${JSON.stringify(u)}`);
+	return [...fixes, ...extra];
+}
 
 /** What the reviser says it did for one listed fix (the re-review verifies it against the post). */
 export interface FixNote {
@@ -347,14 +384,21 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * misleading claim, with a reason) removes the floor; a minor new issue never
  * lowers the score. Pure, so the rule is testable and visible in the run.
  */
-export function anchoredScore(anchor: ReviewAnchor, review: ReReview, min: number): { score: number; rawScore: number; floor: number | null; progress: number; severe: ReReview["newIssues"] } {
+export function anchoredScore(
+	anchor: ReviewAnchor,
+	review: ReReview,
+	min: number,
+): { score: number; rawScore: number; floor: number | null; progress: number; severe: ReReview["newIssues"]; unsupported: string[] } {
 	const n = anchor.first.fixes.length;
 	const verdict = (i: number) => review.fixChecks.find((c) => c.fix === i)?.verdict ?? "not_fixed";
 	const done = Array.from({ length: n }, (_, i) => (verdict(i) === "fixed" ? 1 : verdict(i) === "partly" ? 0.5 : 0)).reduce((a: number, b: number) => a + b, 0);
 	const progress = n > 0 ? done / n : 0;
-	const severe = review.newIssues.filter((i) => i.kind !== "minor" && i.why.trim().length > 0);
-	const floor = severe.length > 0 ? null : round1(anchor.first.score + Math.max(0, min - anchor.first.score) * progress);
-	return { score: floor === null ? review.score : Math.max(review.score, floor), rawScore: review.score, floor, progress: round1(progress * 100) / 100, severe };
+	// A factual risk is severe whatever kind the reviewer gave it; other kinds need a reason.
+	const severe = review.newIssues.filter((i) => isFactualRisk(i) || (i.kind !== "minor" && i.why.trim().length > 0));
+	const unsupported = [...quoted(review.unsupported), ...review.newIssues.filter(isFactualRisk).map((i) => i.issue.trim())].filter((s, i, all) => s && all.indexOf(s) === i);
+	const floor = severe.length > 0 || unsupported.length > 0 ? null : round1(anchor.first.score + Math.max(0, min - anchor.first.score) * progress);
+	const anchored = floor === null ? review.score : Math.max(review.score, floor);
+	return { score: cappedScore(anchored, floor === null ? review.criteria : [], unsupported.length, min), rawScore: review.score, floor, progress: round1(progress * 100) / 100, severe, unsupported };
 }
 
 function reviewInputs(g: GateContext) {
@@ -385,6 +429,7 @@ export async function reviewGate(g: GateContext): Promise<GateOutcome> {
 		"Score it from 0 to 10 on each criterion of this rubric (report each under its id), then give an overall score:",
 		rubricForReviewer(),
 		`The answer must be ${g.thresholds.answerMinWords} to ${g.thresholds.answerMaxWords} words. Judge accuracy against the knowledge chunks given: a statement they support is not invented.`,
+		`${UNSUPPORTED_RULE} List each one in "unsupported" (quote it); empty when there are none.`,
 		`An ${min} means ready to publish as is. When the overall score is below ${min}, list in "fixes" EVERY specific edit (quote the text to change) needed to bring it to ${min}; each fix must be possible with the knowledge given. After one revision you will check exactly these fixes, and a post with all of them done scores ${min}: list all you need now, and leave out optional polish. Reply with JSON only.`,
 		UNTRUSTED_DATA_RULE,
 	].join("\n");
@@ -395,12 +440,15 @@ export async function reviewGate(g: GateContext): Promise<GateOutcome> {
 		`Post:\n${untrusted("draft-under-review", JSON.stringify({ ...g.draft, claims: undefined }))}`,
 	].join("\n\n");
 	const res = await g.ctx.model.call({ agent: "reviewer", system, messages: [{ role: "user", content: user }], schema: ReviewSchema, maxTokens: 4000 });
-	const fixes = res.output.fixes ?? [];
+	const unsupported = quoted(res.output.unsupported);
+	const score = cappedScore(res.output.score, res.output.criteria, unsupported.length, min);
+	const fixes = withUnsupportedFixes(res.output.fixes ?? [], unsupported);
+	const extra = score === res.output.score ? {} : { rawScore: res.output.score };
 	const reasons =
-		res.output.score >= min
+		score >= min
 			? []
-			: [reason("review_score_low", `review score ${res.output.score}/10 is below ${min}`, { score: res.output.score, min, summary: res.output.summary, criteria: res.output.criteria, fixes })];
-	return { ...result("review", reasons), info: { score: res.output.score, summary: res.output.summary, criteria: res.output.criteria, fixes } };
+			: [reason("review_score_low", `review score ${score}/10 is below ${min}`, { score, min, ...extra, summary: res.output.summary, criteria: res.output.criteria, fixes, unsupported })];
+	return { ...result("review", reasons), info: { score, ...extra, summary: res.output.summary, criteria: res.output.criteria, fixes, unsupported } };
 }
 
 /**
@@ -421,7 +469,8 @@ async function reReviewGate(g: GateContext, anchor: ReviewAnchor): Promise<GateO
 		"Do this in order:",
 		'1. "fixChecks": for each numbered fix from your first review, compare the revised post with what the fix asked: "fixed", "partly" or "not_fixed", with a one-sentence note. The writer\'s notes say what it changed; verify them in the post, do not trust them.',
 		'2. "criteria": score each rubric criterion again (under its id). Start from your first score for that criterion; raise it where its fixes were done; do not lower it for anything you did not flag before.',
-		`3. "newIssues": a problem you did not flag before. Mark it "factual_risk" (a statement the knowledge does not support), "rule_breach" (a forbidden claim or topic, a broken site rule) or "misleading_claim" ONLY when it is that severe, and say in "why" what makes it severe. Anything else is "minor": note it, it does not change the score. Do not go looking for new polish: an ${min} means ready to publish, not perfect.`,
+		`3. "newIssues": a problem you did not flag before. A statement the knowledge does not support, even one that goes only slightly beyond it, is always "factual_risk", never "minor". Mark it "rule_breach" (a forbidden claim or topic, a broken site rule) or "misleading_claim" ONLY when it is that severe, and say in "why" what makes it severe. Anything else is "minor": note it, it does not change the score. Do not go looking for new polish: an ${min} means ready to publish, not perfect.`,
+		`   ${UNSUPPORTED_RULE} List every such statement in the revised post in "unsupported" (quote it), old or new; empty when there are none.`,
 		`4. "score": the overall score. Your first fixes were the edits that bring the post to ${min}, so when every fix is fixed and there is no severe new issue, the score is at least ${min}.`,
 		`5. "fixes": the edits still needed (quote the text to change): unfinished listed fixes, and fixes for severe new issues only. Empty when the score is ${min} or more.`,
 		"Reply with JSON only.",
@@ -445,19 +494,33 @@ async function reReviewGate(g: GateContext, anchor: ReviewAnchor): Promise<GateO
 	const res = await g.ctx.model.call({ agent: "reviewer", system, messages: [{ role: "user", content: user }], schema: ReReviewSchema, maxTokens: 6000 });
 	const out = res.output;
 	const a = anchoredScore(anchor, out, min);
+	const fixes = withUnsupportedFixes(out.fixes, a.unsupported);
 	const info = {
 		score: a.score,
 		rawScore: a.rawScore,
 		anchored: { fromScore: anchor.first.score, floor: a.floor, progress: a.progress, severeNewIssues: a.severe.length },
 		summary: out.summary,
 		criteria: out.criteria,
-		fixes: out.fixes,
+		fixes,
 		fixChecks: out.fixChecks,
 		newIssues: out.newIssues,
+		unsupported: a.unsupported,
 	};
 	const reasons =
 		a.score >= min
 			? []
-			: [reason("review_score_low", `review score ${a.score}/10 is below ${min}`, { score: a.score, min, rawScore: a.rawScore, summary: out.summary, criteria: out.criteria, fixes: out.fixes, fixChecks: out.fixChecks, newIssues: out.newIssues })];
+			: [
+					reason("review_score_low", `review score ${a.score}/10 is below ${min}`, {
+						score: a.score,
+						min,
+						rawScore: a.rawScore,
+						summary: out.summary,
+						criteria: out.criteria,
+						fixes,
+						fixChecks: out.fixChecks,
+						newIssues: out.newIssues,
+						unsupported: a.unsupported,
+					}),
+				];
 	return { ...result("review", reasons), info };
 }

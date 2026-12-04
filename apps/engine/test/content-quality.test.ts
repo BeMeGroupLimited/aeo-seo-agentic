@@ -82,6 +82,7 @@ interface ReReviewSpec {
 	score: number;
 	verdict?: "fixed" | "partly" | "not_fixed";
 	newIssues?: { criterion: string; issue: string; kind: "factual_risk" | "rule_breach" | "misleading_claim" | "minor"; why: string }[];
+	unsupported?: string[];
 }
 
 const isReReview = (req: ModelRequest) => req.system.includes("re-checking a post you reviewed before");
@@ -95,14 +96,19 @@ const userText = (req: ModelRequest) => {
  * anchored re-review after the revision (a number: fixes "fixed" at 8 or more,
  * else "partly"), or a full spec, or a function of the request.
  */
-function script(w: World, opts: { writer?: Reply | Reply[]; reviser?: Reply; reviews: [number, ...(number | ReReviewSpec | ((req: ModelRequest) => ReReviewSpec))[]] }) {
+function script(
+	w: World,
+	opts: { writer?: Reply | Reply[]; reviser?: Reply; reviews: [number | { score: number; unsupported: string[] }, ...(number | ReReviewSpec | ((req: ModelRequest) => ReReviewSpec))[]] },
+) {
 	t.model.reset();
 	t.model.script("briefer", { workingTitle: "How to build a daily habit", outline: [{ heading: "Start small", points: ["one action"] }], targetLinks: [], evidenceChunkIds: w.human });
 	t.model.script("writer", (opts.writer ?? draft(w)) as never);
 	if (opts.reviser) t.model.script("reviser", opts.reviser as never);
 	t.model.script("fact-checker", { results: Array.from({ length: 20 }, (_, i) => ({ claim: i, entailed: true, note: "stated" })) });
 	t.model.script("rules-checker", { violations: [] });
-	const [first, ...again] = opts.reviews;
+	const [head, ...again] = opts.reviews;
+	const first = typeof head === "number" ? head : head.score;
+	const firstUnsupported = typeof head === "number" ? undefined : head.unsupported;
 	let n = 0;
 	t.model.script("reviewer", (req) => {
 		if (!isReReview(req)) {
@@ -114,6 +120,7 @@ function script(w: World, opts: { writer?: Reply | Reply[]; reviser?: Reply; rev
 				],
 				summary: first >= 8 ? "ready" : "close; thin on follow-ups",
 				fixes: first >= 8 ? [] : [FIX],
+				...(firstUnsupported ? { unsupported: firstUnsupported } : {}),
 			};
 		}
 		const raw = again[Math.min(n++, again.length - 1)]!;
@@ -126,6 +133,7 @@ function script(w: World, opts: { writer?: Reply | Reply[]; reviser?: Reply; rev
 				{ name: "usefulness", score: spec.score, note: "covers a missed day" },
 			],
 			newIssues: spec.newIssues ?? [],
+			...(spec.unsupported ? { unsupported: spec.unsupported } : {}),
 			score: spec.score,
 			summary: spec.score >= 8 ? "ready" : "still short of the bar",
 			fixes: verdict === "fixed" ? [] : [FIX],
@@ -330,6 +338,56 @@ describe("the revision converges: better draft kept, anchored re-review", () => 
 		const review = await reviewOf(w.site, post.id);
 		expect(review.reasons[0]).toMatchObject({ code: "review_score_low", detail: { score: 7.5, rawScore: 6.5, fixes: [FIX] } });
 		expect((await capRun(w.site)).output).toMatchObject({ revision: { fromScore: 7, toScore: 7.5, kept: "revised" } });
+	});
+});
+
+describe("an accuracy slip is never minor", () => {
+	const reviewOf = async (site: Site, postId: string) => (await latestChecks(t.db.forSite(site.id), postId)).find((c) => c.gate === "review")!;
+	const SLIP = "The weekly chart also predicts which days you are likely to miss.";
+
+	it("the re-review calls a statement beyond the chunks minor: it still counts as a factual risk, so all fixes done is held, not published", async () => {
+		const w = await world();
+		// What the live reviewer wrote on 2026-12-04: a "minor" note that the text goes slightly beyond the chunks.
+		const slip = { criterion: "usefulness", issue: `"${SLIP}" goes slightly beyond the chunks`, kind: "minor" as const, why: "small overstatement" };
+		script(w, { reviews: [7, { score: 8, verdict: "fixed", newIssues: [slip] }], reviser: revisedDraft(w) as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		// Without the rule the anchored floor would make this an 8 and publish it. It scores 6, below the
+		// original's 7, so the original draft is kept and stays held.
+		expect((await capRun(w.site)).output).toMatchObject({ attempts: [{ reviewScore: 7 }, { pass: false, reviewScore: 6 }], revision: { toScore: 6, kept: "original" } });
+		expect((await t.db.forSite(w.site.id).posts.get(post.id)).content.revision).toMatchObject({ notes: { score: 7 } });
+		expect(await t.store.list(w.site)).toEqual([]);
+	});
+
+	it("the first review lists an unsupported statement: a high average does not publish it, the one revision is asked to remove it", async () => {
+		const w = await world();
+		let reviserSaw = "";
+		const reviser = (req: ModelRequest) => {
+			reviserSaw = userText(req);
+			return revisedDraft(w);
+		};
+		// The re-review still finds the statement in the revised post.
+		script(w, { reviews: [{ score: 8.5, unsupported: [SLIP] }, { score: 8.5, verdict: "fixed", unsupported: [SLIP] }], reviser: reviser as never });
+		await write(w.site);
+
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("held");
+		expect(reviserSaw).toContain(SLIP);
+		expect((await capRun(w.site)).output).toMatchObject({ attempts: [{ reviewScore: 6 }, { reviewScore: 6 }] });
+		const review = await reviewOf(w.site, post.id);
+		expect(review.reasons[0]).toMatchObject({ code: "review_score_low", detail: { unsupported: [SLIP] } });
+		expect(await t.store.list(w.site)).toEqual([]);
+	});
+
+	it("an unsupported statement the revision removed publishes as usual", async () => {
+		const w = await world();
+		script(w, { reviews: [{ score: 8.5, unsupported: [SLIP] }, { score: 8, verdict: "fixed" }], reviser: revisedDraft(w) as never });
+		await write(w.site);
+		const post = await onlyPost(w.site);
+		expect(post.state).toBe("published");
+		expect((await capRun(w.site)).output).toMatchObject({ attempts: [{ reviewScore: 6 }, { pass: true, reviewScore: 8 }] });
 	});
 });
 

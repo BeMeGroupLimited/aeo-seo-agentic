@@ -40,11 +40,11 @@ export const REVIEW_RUBRIC: readonly RubricCriterion[] = [
 		id: "accuracy",
 		name: "Accurate and specific",
 		check:
-			"Every statement is specific and supported by the knowledge given; no hype, no invented numbers, features, prices or quotes. Claims about competitors or other products are only what is publicly known and fair, or absent. Any invented or unsupported figure scores 5 or less.",
+			"Every statement is specific and supported by the knowledge given; no hype, no invented numbers, features, prices or quotes. Claims about competitors or other products are only what is publicly known and fair, or absent. Any statement of fact the knowledge does not support, even one that goes only slightly beyond it (a stronger promise, an extra detail, a wider claim), is a factual risk and scores 5 or less; it is never a minor issue.",
 		write:
 			"State only what the knowledge chunks say about the product, company and market. Prefer fewer, well-supported claims over many thin ones. Never write a number (price, percentage, count, duration) that is not in a chunk. Say plainly what the product does not do or does not do yet when the reader would want to know. Never describe a competitor's features or prices: name the category or the criteria instead.",
 		bands: {
-			6: "a product statement goes beyond the chunks (a stronger promise, an extra feature) or general claims are vague hype",
+			6: "everything is supported, but general claims are vague hype or the post leans on generic statements throughout",
 			7: "everything is supported, but some statements are generic where the chunks allow a specific one, or one phrase overstates",
 			8: "every product statement is supported and specific; general guidance is plainly labelled as general; no hype",
 			9: "as 8, and the post states the product's limits where the reader would want them",
@@ -95,6 +95,13 @@ export const REVIEW_RUBRIC: readonly RubricCriterion[] = [
 ] as const;
 
 export const RUBRIC_IDS = REVIEW_RUBRIC.map((c) => c.id);
+
+/**
+ * What counts as unsupported, for the reviewer (first review and re-review).
+ * The gate enforces it: any listed statement holds the post (checks/gates.ts).
+ */
+export const UNSUPPORTED_RULE =
+	"A statement is unsupported when it states a fact about the product, the company, a competitor, the market or a number that no knowledge chunk given supports, including one that goes only slightly beyond a chunk (a stronger promise, an extra detail, a wider claim). Plainly general advice is not a statement of fact. An unsupported statement is a factual risk, never minor: it scores accuracy 5 or less.";
 
 /**
  * Short scored examples from an unrelated niche (a home-coffee site), so the
