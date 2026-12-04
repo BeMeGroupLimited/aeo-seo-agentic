@@ -178,4 +178,48 @@ describe("code-read job", () => {
 		await send(payload, signHmac("webhook-shared-secret", payload));
 		expect(await t.db.forSite(site.id).runs.list({ job: "code-read" })).toHaveLength(1);
 	});
+
+	it("reads a GitHub repository through the API with the site's read-only token", async () => {
+		const sha = "c".repeat(40);
+		const blobs: Record<string, string> = {
+			"README.md": "# Acme\nAcme lets creators sell memberships.",
+			"src/pages/Pricing.tsx": `export const PRO = 9; const KEY = "${PLANTED.stripe}";`,
+			".env": `SECRET=${PLANTED.envValue}`,
+		};
+		const seenAuth: (string | null)[] = [];
+		configureKnowledge({
+			githubApi: "https://github-api.test",
+			fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+				const url = new URL(String(input));
+				seenAuth.push(new Headers(init?.headers).get("authorization"));
+				const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+				if (url.pathname === "/repos/acme/app") return reply({ default_branch: "main" });
+				if (url.pathname === "/repos/acme/app/branches/main") return reply({ commit: { sha } });
+				if (url.pathname === `/repos/acme/app/git/trees/${sha}`)
+					return reply({ tree: Object.entries(blobs).map(([path, c], i) => ({ path, type: "blob", size: c.length, sha: `blob${i}` })) });
+				const blob = /^\/repos\/acme\/app\/git\/blobs\/blob(\d+)$/.exec(url.pathname);
+				if (blob) return reply({ encoding: "base64", content: Buffer.from(Object.values(blobs)[Number(blob[1])]!).toString("base64") });
+				return new Response("{}", { status: 404 });
+			}) as typeof fetch,
+		});
+		const site = await t.createSite();
+		const base = `/api/sites/${site.id}/knowledge/repo`;
+		const noToken = await t.request(base, { method: "PUT", cookie, body: { provider: "github", url: "https://github.com/acme/app" } });
+		expect(noToken.status).toBe(400);
+		await t.request(`/api/sites/${site.id}/secrets/github-token`, { method: "PUT", cookie, body: { value: "read-only-token-for-tests" } });
+		expect((await t.request(base, { method: "PUT", cookie, body: { provider: "github", url: "https://github.com/acme/app.git" } })).status).toBe(200);
+
+		const before = t.model.calls.length;
+		t.model.script("code-reader", { facts: [{ kind: "pricing", fact: "Pro costs 9 dollars.", files: ["src/pages/Pricing.tsx"] }] });
+		const { run } = await t.runJob({ name: "code-read", siteId: site.id, idempotencyKey: "gh" });
+		expect(run.status).toBe("succeeded");
+		expect(run.output).toMatchObject({ commit: sha, repo: "github:acme/app@main", facts: 1 });
+		const chunks = await t.db.forSite(site.id).kbChunks.list({ source: "code" });
+		expect(chunks[0]).toMatchObject({ text: "Pro costs 9 dollars.", meta: { commit: sha } });
+		expect(seenAuth.every((a) => a === "Bearer read-only-token-for-tests")).toBe(true);
+		const sent = JSON.stringify(t.model.calls.slice(before));
+		expect(sent).not.toContain(PLANTED.stripe);
+		expect(sent).not.toContain(PLANTED.envValue);
+		expect(sent).not.toContain("read-only-token-for-tests");
+	});
 });

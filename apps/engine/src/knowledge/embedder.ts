@@ -28,7 +28,8 @@ export function embeddingsCacheDir(env: NodeJS.ProcessEnv = process.env): string
 /**
  * Default embedder: bge-small-en-v1.5 (384 dims, int8 ONNX, about 34 MB) run
  * in-process with @huggingface/transformers on onnxruntime-node. Loaded on
- * first use (about 200 MB RSS). Weights are cached in EMBEDDINGS_CACHE_DIR.
+ * first use (about 200 MB RSS idle, about 400 MB while embedding batches of
+ * 8 chunks). Weights are cached in EMBEDDINGS_CACHE_DIR.
  */
 export function createLocalEmbedder(opts: { cacheDir?: string; threads?: number } = {}): Embedder {
 	type Extractor = (texts: string[], o: { pooling: "cls"; normalize: true }) => Promise<{ tolist(): number[][] }>;
@@ -40,7 +41,8 @@ export function createLocalEmbedder(opts: { cacheDir?: string; threads?: number 
 			env.allowLocalModels = false;
 			const extractor = await pipeline("feature-extraction", LOCAL_MODEL, {
 				dtype: "q8",
-				session_options: { intraOpNumThreads: opts.threads ?? 2, interOpNumThreads: 1 },
+				// The CPU arena keeps peak activation memory forever (measured 1.25 GB peak RSS with it, about 0.4 GB without).
+				session_options: { intraOpNumThreads: opts.threads ?? 2, interOpNumThreads: 1, enableCpuMemArena: false },
 			});
 			return extractor as unknown as Extractor;
 		})().catch((e) => {
@@ -55,8 +57,8 @@ export function createLocalEmbedder(opts: { cacheDir?: string; threads?: number 
 			if (texts.length === 0) return [];
 			const extractor = await load();
 			const out: number[][] = [];
-			for (let i = 0; i < texts.length; i += 16) {
-				const batch = texts.slice(i, i + 16).map((t) => (kind === "query" ? BGE_QUERY_PREFIX + t : t));
+			for (let i = 0; i < texts.length; i += 8) {
+				const batch = texts.slice(i, i + 8).map((t) => (kind === "query" ? BGE_QUERY_PREFIX + t : t));
 				const res = await extractor(batch, { pooling: "cls", normalize: true });
 				out.push(...res.tolist());
 			}
