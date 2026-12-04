@@ -9,7 +9,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const composeFile = path.resolve(here, "../../../infra/dev/compose.test.yaml");
 const ADMIN_URL = process.env.TEST_PG_ADMIN_URL ?? "postgres://postgres:test@127.0.0.1:18110/postgres";
 const REDIS_URL = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:18111";
-const DB_NAME = "aeo_test";
+// TEST_DB_NAME lets parallel worktrees share the aeo-test server without clobbering each other.
+const DB_NAME = process.env.TEST_DB_NAME ?? "aeo_test";
+if (!/^[a-z_][a-z0-9_]*$/.test(DB_NAME)) throw new Error(`invalid TEST_DB_NAME: ${DB_NAME}`);
 
 async function canConnect(url: string): Promise<boolean> {
 	const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 2000 });
