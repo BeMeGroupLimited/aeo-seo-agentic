@@ -19,4 +19,4 @@ Read `docs/spec.md` before any change. It holds the domain glossary, decisions, 
 
 - Author: Treshnanda <treshnanda@gmail.com> (set in this repo's local config).
 - Work on `feature/<name>` branches; do not commit straight to `main` after the initial commit.
-- No remote yet. Do not create one or push without the owner's go.
+- Remote: github.com/BeMeGroupLimited/aeo-seo-agentic (public repo: never commit secrets, hosts or client credentials). Open a PR into `main` for every change; do not merge without the owner's go.

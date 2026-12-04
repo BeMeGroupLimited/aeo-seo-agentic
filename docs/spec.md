@@ -250,7 +250,7 @@ Isolation is enforced in the data-access layer, so that no query can run without
 
 A good test drives the engine the way the world does (a job runs, an HTTP request arrives) and asserts on outcomes a user or operator would see: posts in the store, states, held reasons, pages served, audit entries, spend. Tests never assert on internal calls, prompt wording or private functions. External services are replaced only at their ports, by deterministic fakes.
 
-### Seams (proposed; the fewer the better)
+### Seams (confirmed by the owner 2026-12-04; the fewer the better)
 
 1. **Primary seam: the job runner.** Run a named job for a site (`research`, `write`, `check-and-publish`, `refresh`, …) against a real Postgres and these port fakes:
    - a scripted model port (deterministic responses keyed by agent and input)
