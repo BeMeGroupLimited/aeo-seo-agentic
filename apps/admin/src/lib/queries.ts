@@ -12,6 +12,7 @@ export const keys = {
 	keywordsAll: (siteId: string) => ["sites", siteId, "keywords"] as const,
 	spend: (siteId: string) => ["sites", siteId, "spend"] as const,
 	runs: (siteId: string) => ["sites", siteId, "runs"] as const,
+	run: (siteId: string, runId: string) => ["sites", siteId, "run", runId] as const,
 	jobs: (siteId: string) => ["sites", siteId, "jobs"] as const,
 	posts: (siteId: string) => ["sites", siteId, "posts"] as const,
 	post: (siteId: string, postId: string) => ["sites", siteId, "posts", postId] as const,
@@ -111,3 +112,14 @@ export const useStoreStatus = (siteId: string) => useQuery({ queryKey: keys.stor
 export const useSecrets = (siteId: string) => useQuery({ queryKey: keys.secrets(siteId), queryFn: () => api.secrets(siteId), staleTime: 30_000 });
 
 export const useJobs = (siteId: string) => useQuery({ queryKey: keys.jobs(siteId), queryFn: () => api.jobs(siteId), staleTime: 5 * 60_000 });
+
+/**
+ * How often a list of runs refreshes: every 3 s while one is queued or running, or just finished
+ * (a write queues its check-and-publish right after), else every 30 s. Watching a write in Activity
+ * then shows each step as it happens.
+ */
+export function runsRefetchInterval(runs: readonly { status: string; finishedAt: string | null }[] | undefined): number {
+	const now = Date.now();
+	const live = (runs ?? []).some((r) => r.status === "queued" || r.status === "running" || (r.finishedAt !== null && now - Date.parse(r.finishedAt) < 20_000));
+	return live ? 3_000 : 30_000;
+}

@@ -7,7 +7,7 @@
  * Keyboard: e edit, r release, Esc leaves editing, u undo, ? shortcuts.
  */
 import { GATES, HeldEditRequestSchema, type CheckRecord, type Draft, type GateResult, type PostDetail, type Site } from "@aeo/contracts";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ConfirmDialog, ShortcutsButton, ShortcutsDialog } from "../components/Dialogs.tsx";
@@ -16,7 +16,7 @@ import { Icon } from "../components/Icon.tsx";
 import { PostPreview } from "../components/PostPreview.tsx";
 import { notify } from "../components/Toaster.tsx";
 import { api, ApiRequestError } from "../lib/api.ts";
-import { ago, fullDate, TEMPLATE_LABELS } from "../lib/format.ts";
+import { ago, fullDate, TEMPLATE_LABELS, viewUrl } from "../lib/format.ts";
 import { keys, useCurrentSite, usePost } from "../lib/queries.ts";
 import { useDocumentTitle } from "../lib/title.ts";
 import { runLastUndo } from "../lib/undo.ts";
@@ -227,7 +227,7 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 								Unpublish
 							</button>
 							{post.url ? (
-								<a className="btn btn-secondary" href={post.url} target="_blank" rel="noreferrer noopener">
+								<a className="btn btn-secondary" href={viewUrl(site, post.url)} target="_blank" rel="noreferrer noopener">
 									View on site
 									<Icon name="external" />
 								</a>
@@ -237,7 +237,7 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 				</div>
 			</header>
 
-			<Checks checks={detail.checks} failing={detail.failing} draft={detail.draft} state={post.state} />
+			<Checks siteId={site.id} checks={detail.checks} failing={detail.failing} draft={detail.draft} state={post.state} />
 
 			<section className="post-body" aria-labelledby="preview-title">
 				<div className="post-body-head">
@@ -245,7 +245,7 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 						{editing ? "Edit the draft" : "Preview"}
 					</h2>
 					{!editing && post.url ? (
-						<a className="post-url" href={post.url} target="_blank" rel="noreferrer noopener">
+						<a className="post-url" href={viewUrl(site, post.url)} target="_blank" rel="noreferrer noopener">
 							{post.url.replace(/^https:\/\//, "")}
 						</a>
 					) : null}
@@ -301,8 +301,26 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 	);
 }
 
+/**
+ * A passed review's score, from the run that checked it: "8.1/10", or "6 → 8.1/10" when the
+ * one self-revision lifted it. Nothing when the run has no score (a release skips the model checks).
+ */
+function ReviewScore({ siteId, runId }: { siteId: string; runId: string }) {
+	const q = useQuery({ queryKey: keys.run(siteId, runId), queryFn: () => api.run(siteId, runId), staleTime: Infinity });
+	const out = (q.data?.run.output ?? null) as { attempts?: { reviewScore?: number | null }[]; revision?: { kept?: string; fromScore?: number | null; toScore?: number | null } | null } | null;
+	const scores = (out?.attempts ?? []).map((a) => a.reviewScore).filter((n): n is number => typeof n === "number");
+	if (scores.length === 0) return null;
+	const revised = out?.revision?.kept === "revised" && typeof out.revision.fromScore === "number" && typeof out.revision.toScore === "number";
+	const label = revised ? `${out!.revision!.fromScore} → ${out!.revision!.toScore}/10` : `${scores[scores.length - 1]}/10`;
+	return (
+		<span className="check-score tabular" title={revised ? "Revised once from the reviewer's notes, then checked again" : "Review score"}>
+			{label}
+		</span>
+	);
+}
+
 /** The five checks: one line each, failing ones expanded with their reasons. */
-function Checks({ checks, failing, draft, state }: { checks: CheckRecord[]; failing: GateResult[]; draft: Draft | null; state: string }) {
+function Checks({ siteId, checks, failing, draft, state }: { siteId: string; checks: CheckRecord[]; failing: GateResult[]; draft: Draft | null; state: string }) {
 	if (checks.length === 0)
 		return (
 			<section className="checks" aria-labelledby="checks-title">
@@ -335,8 +353,11 @@ function Checks({ checks, failing, draft, state }: { checks: CheckRecord[]; fail
 										{gateShort(f)}
 									</span>
 								) : (
-									<span className="status" data-tone="success">
-										Passed
+									<span className="check-pass">
+										{g === "review" && c.runId ? <ReviewScore siteId={siteId} runId={c.runId} /> : null}
+										<span className="status" data-tone="success">
+											Passed
+										</span>
 									</span>
 								)}
 							</div>
