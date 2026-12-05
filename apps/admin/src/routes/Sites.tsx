@@ -6,6 +6,7 @@
 import { slugFromDomain, type Site, type SiteListResponse } from "@aeo/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { SiteTile } from "../components/SiteTile.tsx";
 import { Link, useNavigate } from "react-router";
 import { Modal } from "../components/Dialogs.tsx";
 import { FieldError } from "../components/Form.tsx";
@@ -85,11 +86,14 @@ function SiteRow({ site }: { site: Site }) {
 	const blog = store.data?.status;
 	return (
 		<div className="list-row" role="row">
-			<div role="cell" className="list-main">
-				<Link to={`/sites/${site.slug}`} className="list-open">
-					<span className="list-title">{site.profile.name}</span>
-				</Link>
-				<span className="list-sub">{site.profile.domain}</span>
+			<div role="cell" className="list-main sites-main">
+				<SiteTile site={site} />
+				<div className="sites-name">
+					<Link to={`/sites/${site.slug}`} className="list-open">
+						<span className="list-title">{site.profile.name}</span>
+					</Link>
+					<span className="list-sub">{site.profile.domain}</span>
+				</div>
 			</div>
 			<div role="cell">
 				<span className="status" data-tone={site.profile.paused ? "neutral" : "success"}>

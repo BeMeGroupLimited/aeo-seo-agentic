@@ -18,6 +18,7 @@ import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatu
 import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKnowledgeStatus, usePosts, useStoreStatus } from "../lib/queries.ts";
 import { runErrorText } from "../lib/words.ts";
 import { CopyLine } from "../components/CopyLine.tsx";
+import { SiteTile } from "../components/SiteTile.tsx";
 import { useDocumentTitle } from "../lib/title.ts";
 
 /** Jobs an operator may start by hand with no input, in menu order. */
@@ -49,15 +50,18 @@ function OverviewScreen({ site }: { site: Site }) {
 	return (
 		<div className="page overview">
 			<header className="page-header">
-				<div>
-					<h1 className="page-title">{site.profile.name}</h1>
-					<p className="page-subtitle overview-sub">
-						<a href={viewUrl(site, `https://${site.profile.domain}${site.profile.path}`)} target="_blank" rel="noreferrer noopener">
-							{site.profile.domain}
-							{site.profile.path}
-						</a>
-						<BlogWord site={site} />
-					</p>
+				<div className="overview-id">
+					<SiteTile site={site} size="large" />
+					<div>
+						<h1 className="page-title">{site.profile.name}</h1>
+						<p className="page-subtitle overview-sub">
+							<a href={viewUrl(site, `https://${site.profile.domain}${site.profile.path}`)} target="_blank" rel="noreferrer noopener">
+								{site.profile.domain}
+								{site.profile.path}
+							</a>
+							<BlogWord site={site} />
+						</p>
+					</div>
 				</div>
 				<div className="page-actions">
 					<PublishingControl site={site} onBlocked={setBlockers} />
@@ -73,12 +77,10 @@ function OverviewScreen({ site }: { site: Site }) {
 			<NextAction site={site} />
 
 			<div className="overview-grid">
-				<div className="overview-left">
-					<Today site={site} />
-					<SpendBlock site={site} />
-				</div>
-				<RecentRuns site={site} />
+				<Today site={site} />
+				<SpendBlock site={site} />
 			</div>
+			<RecentRuns site={site} />
 		</div>
 	);
 }
@@ -229,7 +231,12 @@ function NextAction({ site }: { site: Site }) {
 	const posts = usePosts(site.id);
 	const status = useKnowledgeStatus(site.id);
 	const qc = useQueryClient();
-	if (!counts || posts.isPending) return <div className="next" aria-busy="true"><span className="skeleton next-skeleton" /></div>;
+	if (!counts || posts.isPending)
+		return (
+			<div className="next card" aria-busy="true">
+				<span className="skeleton next-skeleton" />
+			</div>
+		);
 	const held = posts.data?.posts.filter((p) => p.state === "held").length ?? 0;
 	const pack = status.data?.brandPack;
 	let figure: number;
@@ -278,7 +285,7 @@ function NextAction({ site }: { site: Site }) {
 			);
 	}
 	return (
-		<section className="next" aria-label="Next step">
+		<section className="next card" aria-label="Next step">
 			<div className="next-figure">
 				<span className="figure tabular">{figure}</span>
 				<span className="next-label">{label}</span>
@@ -405,31 +412,33 @@ function Today({ site }: { site: Site }) {
 	const q = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
 	return (
 		<section className="block today" aria-labelledby="today-title">
-			<h2 id="today-title" className="block-title">
+			<h2 id="today-title" className="group-title">
 				Today
 			</h2>
-			{q.isPending ? (
-				<span className="skeleton" style={{ width: "8rem" }} />
-			) : q.error ? (
-				<BlockError what="today's summary" onRetry={() => q.refetch()} />
-			) : (
-				<dl className="today-lines">
-					<div>
-						<dt>Published</dt>
-						<dd className="tabular">{q.data.digest.published.length}</dd>
-					</div>
-					<div>
-						<dt>Held</dt>
-						<dd className="tabular">
-							{q.data.digest.held.length ? <Link to={`/sites/${site.slug}/posts`}>{q.data.digest.held.length}</Link> : 0}
-						</dd>
-					</div>
-					<div>
-						<dt>Cost</dt>
-						<dd className="tabular">{money(q.data.digest.costUsd)}</dd>
-					</div>
-				</dl>
-			)}
+			<div className="card today-card">
+				{q.isPending ? (
+					<span className="skeleton" style={{ width: "8rem" }} />
+				) : q.error ? (
+					<BlockError what="today's summary" onRetry={() => q.refetch()} />
+				) : (
+					<dl className="today-lines">
+						<div>
+							<dt>Published</dt>
+							<dd className="tabular">{q.data.digest.published.length}</dd>
+						</div>
+						<div>
+							<dt>Held</dt>
+							<dd className="tabular">
+								{q.data.digest.held.length ? <Link to={`/sites/${site.slug}/posts`}>{q.data.digest.held.length}</Link> : 0}
+							</dd>
+						</div>
+						<div>
+							<dt>Cost</dt>
+							<dd className="tabular">{money(q.data.digest.costUsd)}</dd>
+						</div>
+					</dl>
+				)}
+			</div>
 		</section>
 	);
 }
@@ -438,35 +447,37 @@ function SpendBlock({ site }: { site: Site }) {
 	const q = useQuery({ queryKey: keys.spend(site.id), queryFn: () => api.spend(site.id), staleTime: 30_000 });
 	return (
 		<section className="block" aria-labelledby="spend-title">
-			<h2 id="spend-title" className="block-title">
+			<h2 id="spend-title" className="group-title">
 				{q.data ? `Spend in ${monthName(q.data.month)}` : "Spend this month"}
 			</h2>
-			{q.isPending ? (
-				<div className="spend" aria-busy="true">
-					<span className="skeleton" style={{ width: "6rem", height: "2rem" }} />
-				</div>
-			) : q.error ? (
-				<BlockError what="spend" onRetry={() => q.refetch()} />
-			) : (
-				<div className="spend">
-					<span className="figure tabular">{money(q.data.monthToDateUsd)}</span>
-					<div
-						className="meter"
-						data-tone={q.data.budgetReached ? "danger" : undefined}
-						role="meter"
-						aria-valuemin={0}
-						aria-valuemax={q.data.monthlyBudgetUsd}
-						aria-valuenow={q.data.monthToDateUsd}
-						aria-label="Spend against monthly budget"
-					>
-						<div className="meter-fill" style={{ transform: `scaleX(${Math.min(1, q.data.monthlyBudgetUsd ? q.data.monthToDateUsd / q.data.monthlyBudgetUsd : 0)})` }} />
+			<div className="card spend-card">
+				{q.isPending ? (
+					<div className="spend" aria-busy="true">
+						<span className="skeleton" style={{ width: "6rem", height: "2rem" }} />
 					</div>
-					<p className="spend-of">
-						of {moneyWhole(q.data.monthlyBudgetUsd)}
-						{q.data.budgetReached ? <span className="status" data-tone="danger">Budget reached. Model calls stop until next month.</span> : null}
-					</p>
-				</div>
-			)}
+				) : q.error ? (
+					<BlockError what="spend" onRetry={() => q.refetch()} />
+				) : (
+					<div className="spend">
+						<span className="figure tabular">{money(q.data.monthToDateUsd)}</span>
+						<div
+							className="meter"
+							data-tone={q.data.budgetReached ? "danger" : undefined}
+							role="meter"
+							aria-valuemin={0}
+							aria-valuemax={q.data.monthlyBudgetUsd}
+							aria-valuenow={q.data.monthToDateUsd}
+							aria-label="Spend against monthly budget"
+						>
+							<div className="meter-fill" style={{ transform: `scaleX(${Math.min(1, q.data.monthlyBudgetUsd ? q.data.monthToDateUsd / q.data.monthlyBudgetUsd : 0)})` }} />
+						</div>
+						<p className="spend-of">
+							of {moneyWhole(q.data.monthlyBudgetUsd)} budget
+							{q.data.budgetReached ? <span className="status" data-tone="danger">Budget reached. Model calls stop until next month.</span> : null}
+						</p>
+					</div>
+				)}
+			</div>
 		</section>
 	);
 }
@@ -481,10 +492,15 @@ function RecentRuns({ site }: { site: Site }) {
 		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),
 	});
 	return (
-		<section className="block" aria-labelledby="runs-title">
-			<h2 id="runs-title" className="block-title">
-				Recent runs
-			</h2>
+		<section className="block recent-runs" aria-labelledby="runs-title">
+			<div className="group-head">
+				<h2 id="runs-title" className="group-title">
+					Recent runs
+				</h2>
+				<Link className="group-more" to={`/sites/${site.slug}/activity`}>
+					All activity
+				</Link>
+			</div>
 			{q.isPending ? (
 				<ul className="runs" aria-busy="true">
 					{[0, 1, 2].map((i) => (
@@ -498,16 +514,11 @@ function RecentRuns({ site }: { site: Site }) {
 			) : q.data.runs.length === 0 ? (
 				<p className="block-empty">No runs yet. Scheduled jobs start once the site is live.</p>
 			) : (
-				<>
-					<ul className="runs">
-						{q.data.runs.map((r) => (
-							<RunRow key={r.id} run={r} />
-						))}
-					</ul>
-					<Link className="runs-more" to={`/sites/${site.slug}/activity`}>
-						All activity
-					</Link>
-				</>
+				<ul className="runs">
+					{q.data.runs.map((r) => (
+						<RunRow key={r.id} run={r} />
+					))}
+				</ul>
 			)}
 		</section>
 	);

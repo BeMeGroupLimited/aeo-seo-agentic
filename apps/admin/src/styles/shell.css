@@ -1,9 +1,15 @@
-/* App shell: sidebar, top bar (narrow), sheet, page header. Tokens only. */
+/*
+ * App shell: a full-height sidebar (site switcher, the site's screens, the
+ * account) beside the content, like a Mac app's source list. Under 48rem the
+ * sidebar becomes a translucent top bar and its contents open in a sheet from
+ * the left, where the sidebar lives. Tokens only.
+ */
 
 .shell {
 	display: grid;
 	grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 	min-height: 100dvh;
+	background: var(--color-canvas);
 }
 
 .sidebar {
@@ -11,7 +17,7 @@
 	top: 0;
 	height: 100dvh;
 	background: var(--color-chrome);
-	box-shadow: inset calc(var(--hairline) * -1) 0 0 var(--color-hairline);
+	box-shadow: inset calc(var(--hairline) * -1) 0 0 var(--color-hairline-strong);
 }
 
 .sidebar-inner {
@@ -28,21 +34,60 @@
 	margin-top: auto;
 }
 
-/* Site switcher: the sidebar's title, and a menu */
+/* ---------- site tile: the site's initial on its brand accent, like an app icon */
+
+.site-tile {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 9px;
+	background: var(--tile-bg, var(--color-primary));
+	color: var(--tile-fg, var(--color-on-primary));
+	box-shadow: var(--shadow-tile);
+	font-size: 0.9375rem;
+	line-height: 1;
+	font-weight: var(--weight-bold);
+	letter-spacing: -0.01em;
+}
+
+.site-tile[data-size="small"] {
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 7px;
+	font-size: 0.75rem;
+}
+
+.site-tile[data-size="large"] {
+	width: 3.5rem;
+	height: 3.5rem;
+	border-radius: 14px;
+	font-size: 1.5rem;
+}
+
+.site-tile-all {
+	background: var(--color-fill-2);
+	color: var(--color-text-secondary);
+	box-shadow: none;
+}
+
+/* ---------- site switcher: the sidebar's title, and a menu */
+
 .switcher {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-3);
 	width: 100%;
-	min-height: 3rem;
-	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+	min-height: 3.25rem;
+	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-2);
 	border-radius: var(--radius-control);
 	text-align: start;
 	transition: background-color var(--duration-hover) ease;
 }
 
-.switcher .icon {
-	color: var(--color-text-tertiary);
+.switcher > .icon {
+	color: var(--color-text-quaternary);
 }
 
 .switcher-text {
@@ -52,10 +97,10 @@
 }
 
 .switcher-name {
-	font-size: var(--text-heading);
-	line-height: var(--leading-heading);
+	font-size: var(--text-body);
+	line-height: var(--leading-body);
 	font-weight: var(--weight-semibold);
-	letter-spacing: var(--tracking-heading);
+	letter-spacing: var(--tracking-body);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -82,71 +127,99 @@
 	}
 }
 
-/* Nav */
+/* ---------- nav: tinted glyph, label, count. The current row gets a grey fill. */
+
 .nav {
 	display: grid;
-	gap: 2px;
+	gap: 1px;
 }
 
 .nav-item {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
-	height: 2.25rem;
-	padding: 0 var(--space-3);
-	border-radius: var(--radius-control);
-	color: var(--color-text-secondary);
+	gap: var(--space-3);
+	height: 2.125rem;
+	padding: 0 var(--space-3) 0 var(--space-2);
+	border-radius: var(--radius-item);
+	color: var(--color-text);
 	font-weight: var(--weight-medium);
+	letter-spacing: var(--tracking-body);
 	text-decoration: none;
-	transition: background-color var(--duration-hover) ease, color var(--duration-hover) ease;
+	transition: background-color var(--duration-hover) ease;
+}
+
+.nav-item > .icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	color: var(--color-primary);
+	stroke-width: 1.6;
+}
+
+.nav-label {
+	flex: 1;
+	min-width: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.nav-item:hover {
 		background: var(--color-nav-hover);
-		color: var(--color-text);
 	}
+}
+
+.nav-item:active {
+	background: var(--color-fill-2);
 }
 
 .nav-item[aria-current="page"] {
 	background: var(--color-nav-current);
-	color: var(--color-text);
+	font-weight: var(--weight-semibold);
 }
 
 .nav-count {
-	font-weight: var(--weight-regular);
+	font-size: var(--text-secondary);
+	font-weight: var(--weight-medium);
 	color: var(--color-text-secondary);
 }
 
-.nav-item[aria-current="page"] .nav-count {
-	color: var(--color-text);
-}
+/* ---------- account */
 
-/* Account */
 .account {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-3);
 	width: 100%;
-	height: 2.5rem;
-	padding: 0 var(--space-2) 0 var(--space-3);
+	height: 2.75rem;
+	padding: 0 var(--space-2);
 	border-radius: var(--radius-control);
 	color: var(--color-text-secondary);
 	text-align: start;
 	transition: background-color var(--duration-hover) ease;
 }
 
+.avatar {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: var(--radius-capsule);
+	background: var(--monogram);
+	color: var(--color-text-on-ink);
+	font-size: var(--text-caption);
+	font-weight: var(--weight-semibold);
+}
+
 .account-email {
 	flex: 1;
 	min-width: 0;
+	font-size: var(--text-secondary);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.account .icon {
-	color: var(--color-text-tertiary);
+.account > .icon {
+	color: var(--color-text-quaternary);
 }
 
 .positioner {
@@ -154,7 +227,8 @@
 	outline: none;
 }
 
-/* Main */
+/* ---------- main: content centred in the space beside the sidebar */
+
 .main {
 	min-width: 0;
 	padding: var(--space-7) var(--space-8) var(--space-9);
@@ -163,25 +237,31 @@
 
 .page {
 	max-width: var(--content-max);
+	margin-inline: auto;
 }
 
-/* Page header: title and at most one primary action */
+/* Page header: Apple's large title, the subtitle, and the page's actions. */
 .page-header {
 	display: flex;
-	align-items: flex-start;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: var(--space-4);
 	margin-bottom: var(--space-6);
 }
 
 .page-title {
-	font-size: var(--text-title);
-	line-height: var(--leading-title);
-	font-weight: var(--weight-semibold);
-	letter-spacing: var(--tracking-title);
+	font-size: var(--text-large-title);
+	line-height: var(--leading-large-title);
+	font-weight: var(--weight-bold);
+	letter-spacing: var(--tracking-large-title);
 }
 
 .page-subtitle {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--space-3);
+	row-gap: var(--space-1);
 	margin-top: var(--space-1);
 	font-size: var(--text-body);
 	color: var(--color-text-secondary);
@@ -189,6 +269,13 @@
 
 .page-subtitle a {
 	color: var(--color-text-secondary);
+	text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.page-subtitle a:hover {
+		color: var(--color-accent);
+	}
 }
 
 .page-actions {
@@ -199,7 +286,8 @@
 	justify-content: flex-end;
 }
 
-/* Top bar and sheet (narrow screens) */
+/* ---------- top bar and sheet (narrow screens) */
+
 .topbar {
 	display: none;
 }
@@ -250,6 +338,7 @@
 		display: none;
 	}
 
+	/* A material bar: content scrolls under it, blurred. */
 	.topbar {
 		position: sticky;
 		top: 0;
@@ -260,19 +349,26 @@
 		gap: var(--space-2);
 		height: calc(var(--topbar-height) + env(safe-area-inset-top));
 		padding: env(safe-area-inset-top) var(--space-2) 0;
-		background: var(--color-chrome);
-		box-shadow: inset 0 calc(var(--hairline) * -1) 0 var(--color-hairline);
+		background: var(--color-material-chrome);
+		-webkit-backdrop-filter: var(--blur-material);
+		backdrop-filter: var(--blur-material);
+		box-shadow: inset 0 calc(var(--hairline) * -1) 0 var(--color-hairline-strong);
 	}
 
 	.topbar .switcher {
 		width: auto;
-		max-width: 65%;
+		max-width: 70%;
 		min-height: 2.75rem;
+		gap: var(--space-2);
 	}
 
 	.topbar-menu {
 		height: 2.75rem;
-		color: var(--color-text);
+		color: var(--color-accent);
+	}
+
+	.sheet .nav-item {
+		height: 2.75rem;
 	}
 
 	.main {
@@ -288,5 +384,13 @@
 
 	.page-actions {
 		justify-content: flex-start;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.topbar {
+		background: var(--color-chrome);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
 	}
 }

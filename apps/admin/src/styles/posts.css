@@ -57,7 +57,7 @@
 /* ---------- post page */
 
 .post-page {
-	max-width: 52rem;
+	max-width: var(--content-max);
 }
 
 /* The title wraps; the actions stay on one line beside it. */
@@ -86,11 +86,18 @@
 
 .checks-list {
 	display: grid;
-	border-top: var(--hairline) solid var(--color-hairline);
+	padding-inline: var(--space-5) var(--space-4);
+	border-radius: var(--radius-card);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-card);
 }
 
 .check {
 	border-bottom: var(--hairline) solid var(--color-hairline);
+}
+
+.check:last-child {
+	border-bottom: 0;
 }
 
 .check-line {
@@ -98,7 +105,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
-	min-height: 2.75rem;
+	min-height: var(--row-height);
 }
 
 .check-gate {

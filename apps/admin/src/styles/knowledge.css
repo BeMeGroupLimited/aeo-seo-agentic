@@ -37,6 +37,10 @@
 .kn-list {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
+	padding-inline: var(--space-5) var(--space-4);
+	border-radius: var(--radius-card);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-card);
 }
 
 .kn-row {
@@ -44,8 +48,18 @@
 	grid-template-columns: minmax(0, 1fr);
 	min-width: 0;
 	gap: var(--space-1);
-	padding: var(--space-3) 0;
+	padding: var(--space-4) 0 var(--space-3);
 	border-bottom: var(--hairline) solid var(--color-hairline);
+}
+
+.kn-row:last-child {
+	border-bottom: 0;
+}
+
+@media (max-width: 48rem) {
+	.kn-list {
+		padding-inline: var(--space-4);
+	}
 }
 
 .kn-open {
@@ -93,6 +107,7 @@
 
 .kn-source-word {
 	color: var(--color-text);
+	font-weight: var(--weight-medium);
 }
 
 .kn-ref {
