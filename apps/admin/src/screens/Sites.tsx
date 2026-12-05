@@ -8,8 +8,8 @@ import { slugFromDomain, type Site, type SiteListResponse } from "@aeo/contracts
 import { Dialog as D } from "@base-ui/react/dialog";
 import { Add01Icon, Globe02Icon } from "@hugeicons/core-free-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Group, RowLink } from "@/components/ui/group";
@@ -25,7 +25,17 @@ import { cn } from "@/lib/utils";
 export function Sites() {
 	useDocumentTitle("Sites");
 	const q = useSites();
-	const [adding, setAdding] = useState(false);
+	const { add } = useSearch({ strict: false }) as { add?: number };
+	const navigate = useNavigate();
+	const [adding, setAddingState] = useState(add === 1);
+	useEffect(() => {
+		if (add === 1) setAddingState(true);
+	}, [add]);
+	const setAdding = (open: boolean) => {
+		setAddingState(open);
+		// Closing clears ?add=1, so Back doesn't reopen the dialog.
+		if (!open && add === 1) void navigate({ to: "/sites", search: {}, replace: true });
+	};
 	const sites = q.data?.sites ?? [];
 	const live = sites.filter((s) => !s.profile.paused).length;
 

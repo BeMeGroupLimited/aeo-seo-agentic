@@ -7,9 +7,10 @@
  * Why each choice (antislop R-31):
  * - Type: the platform face first (SF Pro on Apple devices), Inter elsewhere because its
  *   metrics sit closest to SF. 14px body, 13px secondary: an operator tool read for hours.
- * - Colour: white panes, a faint grey sidebar, hairline borders. Ink (near-black) for the one
- *   primary action per screen; blue only for links, focus and selection. Status colours are
- *   Apple's accessible variants and always come with a word.
+ * - Colour: neutral everywhere except where colour means something: failures, held posts,
+ *   live state, money at risk. Ink for the one primary action per screen; blue only for links
+ *   and focus. Selection is a neutral grey pill. Status colours are Apple's accessible
+ *   variants and always come with a word.
  * - Shape: 8px controls, 12px surfaces, pills only for status chips.
  * - Theme: dark by default (owner's choice, 2026-12-06), with Light and Match system in the
  *   account menu.
@@ -30,11 +31,12 @@
 
 :root {
 	color-scheme: light;
-	--background: #f2f2f4;
-	--sidebar: #f2f2f4;
-	--shell: #f9f9fa;
+	--background: #ebebee;
+	--sidebar: #ebebee;
+	--shell: #f6f6f8;
 	--card: #ffffff;
-	--card-hover: #f7f7f8;
+	--card-hover: #f4f4f6;
+	--card-nested: #f4f4f6;
 	--elevated: #ffffff;
 	--foreground: #18181b;
 	--muted-foreground: #6b6b73;
@@ -49,7 +51,7 @@
 	--primary-pressed: #000000;
 	--primary-foreground: #ffffff;
 	--link: #0066cc;
-	--selection: rgb(0 102 204 / 0.08);
+	--selection: rgb(0 0 0 / 0.055);
 	--ring: #0071e3;
 	--switch-on: #34c759;
 	--success: #1f7a37;
@@ -59,8 +61,8 @@
 	--warning-fill: rgb(255 149 0 / 0.13);
 	--danger-fill: rgb(255 59 48 / 0.1);
 	--segment-thumb: #ffffff;
-	--material: rgb(242 242 244 / 0.8);
-	--material-chrome: rgb(242 242 244 / 0.82);
+	--material: rgb(235 235 238 / 0.8);
+	--material-chrome: rgb(235 235 238 / 0.82);
 	--scrim: rgb(0 0 0 / 0.24);
 	--tint-blue: #007aff;
 	--tint-orange: #f08c00;
@@ -78,6 +80,7 @@
 	--shell: #111113;
 	--card: #18181b;
 	--card-hover: #1f1f23;
+	--card-nested: #202024;
 	--elevated: #232327;
 	--foreground: #ededef;
 	--muted-foreground: #9a9aa2;
@@ -92,7 +95,7 @@
 	--primary-pressed: #d4d4d8;
 	--primary-foreground: #111113;
 	--link: #4aa3ff;
-	--selection: rgb(74 163 255 / 0.14);
+	--selection: rgb(255 255 255 / 0.07);
 	--ring: #4aa3ff;
 	--switch-on: #30d158;
 	--success: #30d158;
@@ -124,6 +127,7 @@
 	--color-card: var(--card);
 	--color-sidebar: var(--sidebar);
 	--color-shell: var(--shell);
+	--color-card-nested: var(--card-nested);
 	--color-card-hover: var(--card-hover);
 	--color-elevated: var(--elevated);
 	--color-foreground: var(--foreground);
@@ -286,15 +290,18 @@
  * section's header and its inner cards (surface). Each layer is one step lighter in dark
  * mode, so depth reads without shadows.
  */
+/* No hairlines on cards (owner, 2026-12-06): each layer is told apart by its tone alone. */
 @utility surface {
 	background: var(--card);
-	border: 1px solid var(--border);
 	border-radius: var(--radius-group);
+	/* A card inside a card steps one tone lighter, so nested sections still read. */
+	& & {
+		background: var(--card-nested);
+	}
 }
 /* A thin 6px rim on the sides and bottom; the top is the section's label band (ShellHeader). */
 @utility shell {
 	background: var(--shell);
-	border: 1px solid var(--border);
 	border-radius: var(--radius-shell);
 	padding: 0 6px 6px;
 }

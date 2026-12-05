@@ -22,11 +22,13 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
 - **Colour:**
   - Surfaces: white panes and a faint grey sidebar, with hairline borders (`--border`, `--separator`).
   - Ink (near-black, or near-white in dark) fills the one primary button per screen.
-  - Blue only for links, focus and selection.
+  - Blue only for links and focus. Selection is a neutral grey pill, never blue.
+  - Colour only where it means something (owner, 2026-12-06): failures in red, held posts in amber, a site's live state, the held count. Row glyphs, charts, spend bars and the run calendar are neutral.
   - Status colours are Apple's accessible variants, shown as a glyph or a small tinted chip, always with a word.
 - **Shape:** 8px controls, 12px surfaces (`surface` utility: white, 1px hairline, no shadow), 6px chips. Pills only for avatars and dots.
 - **Theme:** dark by default (owner's choice, 2026-12-06). Light and Match system are in the account menu.
 - **Card on card** (owner, 2026-12-06, with a phone-app reference): three tones, page → outer card (`shell`, 20px corners) → inner card (`surface`, 14px).
+  - No hairlines on cards: layers are told apart by tone alone. A card inside a card steps one tone lighter (`--card-nested`). Fields keep their borders.
   - The outer card hugs its inner card with a thin 6px rim on the sides and bottom.
   - Only the top is taller: a 40px label band (`ShellHeader`) with a quiet 13px label and an optional note or action on the right.
   - The corners stay concentric (20 = 14 + 6).
@@ -40,6 +42,17 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
   - View switches use the `Segmented` control (muted labels, a gliding grey pill).
   - List screens (Keywords, Posts, Knowledge, Activity) use the inbox layout, `SplitView`: a list column with the selected item's detail always open beside it on desktop.
   - Every row leads with a tinted glyph for its kind (`src/lib/glyphs.ts`). Scores are drawn as `SignalMeter` bars, not bare numbers.
+
+## Sidebar
+
+After the owner's reference (2026-12-06), from top to bottom:
+- The site switcher, with a collapse button.
+- A search field (⌘K) that opens a command menu over pages, sites, keywords and posts.
+- Roomy rows (18px glyph, 14px label) in two groups split by a divider. The current row is a grey pill. Counts are pills, and held posts are red.
+- The Sites list, with each site's initial and a green dot while it publishes, plus "+" for Add site (`/sites?add=1`).
+- The account.
+
+Collapsed, it becomes an icon rail. Each row keeps its glyph, its pill marker and its accessible name, and the collapse button carries `aria-expanded`.
 
 ## Alignment
 

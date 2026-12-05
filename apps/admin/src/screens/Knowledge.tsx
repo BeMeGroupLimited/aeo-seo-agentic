@@ -581,7 +581,7 @@ function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChu
 			<p className={cn("max-w-[65ch] whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-foreground", title ? "mt-2" : "mt-5")}>
 				<Highlight text={c.text} q={q} />
 			</p>
-			<dl className="mt-7 divide-y divide-separator overflow-hidden rounded-group border border-border">
+			<dl className="mt-7 divide-y divide-separator overflow-hidden rounded-group bg-card-nested">
 				{rows.map((r) => (
 					<div key={r.term} className="flex min-h-10 items-center gap-4 px-3.5 py-2 text-callout">
 						<dt className="w-32 shrink-0 text-muted-foreground">{r.term}</dt>

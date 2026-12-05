@@ -461,10 +461,10 @@ function RunFacts({ run, wide }: { run: Run; wide?: boolean }) {
 			{run.error ? (
 				<div>
 					<p className="mb-1.5 text-footnote font-medium text-muted-foreground">Engine message</p>
-					<pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-fill px-3 py-2.5 font-mono text-footnote leading-relaxed text-foreground">{run.error}</pre>
+					<pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-card-nested px-3 py-2.5 font-mono text-footnote leading-relaxed text-foreground">{run.error}</pre>
 				</div>
 			) : null}
-			<dl className={cn("divide-y divide-separator overflow-hidden rounded-group border border-border", !wide && "bg-card")}>
+			<dl className={cn("divide-y divide-separator overflow-hidden rounded-group bg-card-nested", !wide && "bg-card")}>
 				{lines.map((l) => (
 					<div key={l.term} className="flex min-h-10 items-center gap-4 px-3.5 py-2 text-callout">
 						<dt className="w-24 shrink-0 text-muted-foreground">{l.term}</dt>
@@ -483,11 +483,12 @@ function RunFacts({ run, wide }: { run: Run; wide?: boolean }) {
 
 /** Where the run's tokens went, as one proportional bar with a legend: real counts only. */
 function ModelUse({ run, total }: { run: Run; total: number }) {
-	const parts: { label: string; n: number; tint: Tint }[] = [
-		{ label: "Input", n: run.inputTokens, tint: "blue" },
-		{ label: "Output", n: run.outputTokens, tint: "indigo" },
-		{ label: "Cache read", n: run.cacheReadTokens, tint: "teal" },
-		{ label: "Cache write", n: run.cacheWriteTokens, tint: "gray" },
+	// Shades of the text colour, darkest for what costs most: colour is saved for states.
+	const parts: { label: string; n: number; shade: number }[] = [
+		{ label: "Input", n: run.inputTokens, shade: 85 },
+		{ label: "Output", n: run.outputTokens, shade: 60 },
+		{ label: "Cache read", n: run.cacheReadTokens, shade: 38 },
+		{ label: "Cache write", n: run.cacheWriteTokens, shade: 22 },
 	];
 	const shown = parts.filter((p) => p.n > 0);
 	return (
@@ -497,13 +498,13 @@ function ModelUse({ run, total }: { run: Run; total: number }) {
 			</p>
 			<div className="flex h-2 overflow-hidden rounded-full bg-fill" role="img" aria-label={shown.map((p) => `${p.label} ${num.format(p.n)}`).join(", ")}>
 				{shown.map((p) => (
-					<span key={p.label} style={{ flex: p.n, background: `var(--tint-${p.tint})` }} />
+					<span key={p.label} style={{ flex: p.n, background: `color-mix(in srgb, var(--foreground) ${p.shade}%, transparent)` }} />
 				))}
 			</div>
 			<ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-footnote text-muted-foreground">
 				{shown.map((p) => (
 					<li key={p.label} className="inline-flex items-center gap-1.5">
-						<span aria-hidden="true" className="size-2 rounded-full" style={{ background: `var(--tint-${p.tint})` }} />
+						<span aria-hidden="true" className="size-2 rounded-full" style={{ background: `color-mix(in srgb, var(--foreground) ${p.shade}%, transparent)` }} />
 						{p.label} <span className="tabular text-foreground">{num.format(p.n)}</span>
 					</li>
 				))}
@@ -687,7 +688,7 @@ function AuditPane({ e, site, title, run }: { e: AuditEntry; site: Site; title: 
 					</p>
 				</div>
 			</div>
-			<dl className="mt-6 divide-y divide-separator overflow-hidden rounded-group border border-border">
+			<dl className="mt-6 divide-y divide-separator overflow-hidden rounded-group bg-card-nested">
 				<div className="flex min-h-11 items-center gap-4 px-3.5 py-2 text-callout">
 					<dt className="w-24 shrink-0 text-muted-foreground">By</dt>
 					<dd className="flex min-w-0 flex-1 items-center gap-2 text-foreground">
@@ -765,7 +766,7 @@ function AuditDetails({ detail }: { detail: unknown }) {
 	return (
 		<div className="mt-5">
 			<p className="mb-1.5 text-footnote font-medium text-muted-foreground">Recorded details</p>
-			<dl className="divide-y divide-separator overflow-hidden rounded-group border border-border">
+			<dl className="divide-y divide-separator overflow-hidden rounded-group bg-card-nested">
 				{entries.slice(0, 10).map(([k, v]) => (
 					<div key={k} className="flex min-h-10 items-center gap-4 px-3.5 py-2 text-callout">
 						<dt className="w-28 shrink-0 text-muted-foreground">{word(k)}</dt>

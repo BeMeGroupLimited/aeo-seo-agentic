@@ -42,7 +42,7 @@ export function PostPreview({ draft, site }: { draft: Draft; site: Site }) {
 	} as CSSProperties;
 
 	return (
-		<article aria-label="Preview of the post" style={style} className={cn("overflow-hidden rounded-group border border-border px-5 py-9 [font-family:var(--r-body)] sm:px-12 sm:py-14 xl:px-16", C.text)}>
+		<article aria-label="Preview of the post" style={style} className={cn("overflow-hidden rounded-group px-5 py-9 [font-family:var(--r-body)] sm:px-12 sm:py-14 xl:px-16", C.text)}>
 			<div className="mx-auto max-w-[40rem]">
 				<h1 className={cn("text-balance text-[clamp(1.875rem,1.35rem+1.6vw,2.625rem)] leading-[1.12] tracking-[-0.022em]", C.heading)}>{draft.title}</h1>
 
