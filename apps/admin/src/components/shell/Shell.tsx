@@ -202,9 +202,9 @@ function SiteSwitcher({ site, sites }: { site: Site | undefined; sites: Site[] }
 }
 
 const APPEARANCE: { value: Appearance; label: string }[] = [
-	{ value: "system", label: "Match system" },
-	{ value: "light", label: "Light" },
 	{ value: "dark", label: "Dark" },
+	{ value: "light", label: "Light" },
+	{ value: "system", label: "Match system" },
 ];
 
 function AccountMenu() {

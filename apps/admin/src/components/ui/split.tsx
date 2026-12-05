@@ -10,11 +10,14 @@ import { cn } from "@/lib/utils";
 export function SplitView({ list, detail, listLabel, className }: { list: ReactNode; detail: ReactNode; listLabel?: string; className?: string }) {
 	return (
 		<div className={cn("lg:grid lg:grid-cols-[minmax(22rem,28rem)_minmax(0,1fr)]", className)}>
-			<section aria-label={listLabel} className="min-w-0 lg:border-e lg:border-border">
+			<section aria-label={listLabel} className="min-w-0">
 				{list}
 			</section>
+			{/* The detail is an outer card floating on the page; the screen's sections sit inside it as inner cards. */}
 			<div className="hidden min-w-0 lg:block">
-				<div className="sticky top-[var(--toolbar-h,3.5rem)] h-[calc(100dvh-var(--toolbar-h,3.5rem))] overflow-y-auto overscroll-contain">{detail}</div>
+				<div className="sticky top-[var(--toolbar-h,3.5rem)] h-[calc(100dvh-var(--toolbar-h,3.5rem))] p-3">
+					<div className="h-full overflow-y-auto overscroll-contain rounded-[var(--radius-shell)] border border-border bg-shell">{detail}</div>
+				</div>
 			</div>
 		</div>
 	);

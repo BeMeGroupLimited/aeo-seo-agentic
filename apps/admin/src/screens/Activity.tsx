@@ -45,6 +45,7 @@ import { useDocumentTitle } from "@/lib/title";
 import { DESKTOP, useMedia } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 import { actorWord, auditWords, duration, runErrorText, TRIGGER_WORD } from "@/lib/words";
+import { describeRun } from "@/lib/run-story";
 
 const route = getRouteApi("/_app/sites/$slug/activity");
 const PAGE = 50;
@@ -241,7 +242,9 @@ function Runs({ site, job, status, controls, onStatus, onClear }: { site: Site; 
 		refetchInterval: (query) => runsRefetchInterval(query.state.data?.pages[0]?.runs),
 	});
 	const all = useMemo(() => q.data?.pages.flatMap((p) => p.runs) ?? [], [q.data]);
-	const runs = useMemo(() => all.filter((r) => !status || r.status === status), [all, status]);
+	// Routine indexing runs (one per knowledge change) bury the runs that matter, so the full list
+	// hides them; picking "Embed knowledge" in the job filter shows them.
+	const runs = useMemo(() => all.filter((r) => (job || r.job !== "knowledge-embed") && (!status || r.status === status)), [all, job, status]);
 	const dayAgo = Date.now() - 86_400_000;
 	const recentFailures = all.filter((r) => isFailure(r) && Date.parse(runAt(r)) > dayAgo).length;
 	const desktop = useMedia(DESKTOP);
@@ -357,7 +360,9 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 	const err = runErrorText(run);
 	const d = duration(run);
 	const detailId = useId();
-	const meta = [TRIGGER_WORD[run.trigger], d, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ");
+	const posts = usePosts(run.siteId);
+	const story = describeRun(run, (id) => posts.data?.posts.find((p) => p.id === id)?.title ?? undefined);
+	const meta = [TRIGGER_WORD[run.trigger], d === "0 s" ? null : d, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ");
 	const press = mode === "select" ? { "aria-current": selected ? ("true" as const) : undefined, onClick: onSelect } : { "aria-expanded": open, "aria-controls": detailId, onClick: () => setOpen((o) => !o) };
 	return (
 		<li data-row={run.id}>
@@ -378,7 +383,13 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 						<span className="truncate text-body font-medium text-foreground">{jobLabel(run.job)}</span>
 						{run.status !== "succeeded" ? <Status tone={s.tone}>{s.word}</Status> : <span className="sr-only">{s.word}</span>}
 					</span>
-					{err ? <span className={cn("mt-0.5 block text-callout text-danger", mode === "select" && "truncate")}>{err}</span> : null}
+					{err ? (
+						<span className={cn("mt-0.5 block text-callout text-danger", mode === "select" && "truncate")}>{err}</span>
+					) : story ? (
+						<span className={cn("mt-0.5 block text-callout", story.tone === "warning" ? "text-warning" : "text-foreground/80", mode === "select" && "truncate")} title={story.text}>
+							{story.text}
+						</span>
+					) : null}
 					<span className="mt-0.5 block truncate text-footnote text-muted-foreground">{meta}</span>
 				</span>
 				<span className="shrink-0 pt-0.5">
@@ -402,6 +413,8 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 function RunPane({ run }: { run: Run }) {
 	const s = runStatus(run);
 	const err = runErrorText(run);
+	const posts = usePosts(run.siteId);
+	const story = err ? null : describeRun(run, (id) => posts.data?.posts.find((p) => p.id === id)?.title ?? undefined);
 	return (
 		<article aria-label="Selected run" className="max-w-[46rem] px-8 pb-16 pt-6">
 			<div className="flex items-center gap-3">
@@ -414,6 +427,7 @@ function RunPane({ run }: { run: Run }) {
 				</div>
 				<Status tone={s.tone}>{s.word}</Status>
 			</div>
+			{story ? <p className={cn("mt-5 text-body", story.tone === "warning" ? "text-warning" : "text-foreground")}>{story.text}.</p> : null}
 			{err ? (
 				<div className="mt-5 flex items-start gap-2.5 rounded-lg bg-danger-fill px-3 py-2.5">
 					<Icon icon={Alert02Icon} size={16} strokeWidth={2} className="mt-px shrink-0 text-danger" />

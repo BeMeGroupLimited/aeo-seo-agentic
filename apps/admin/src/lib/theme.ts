@@ -1,6 +1,6 @@
 /**
- * Appearance: follow the system, or force light or dark. Stored per browser. The
- * resolved theme sits on <html data-theme>, set before first paint by THEME_SCRIPT.
+ * Appearance: dark by default (owner's choice), or light, or follow the system. Stored per
+ * browser. The resolved theme sits on <html data-theme>, set before first paint by THEME_SCRIPT.
  */
 import { useSyncExternalStore } from "react";
 
@@ -8,12 +8,12 @@ export type Appearance = "system" | "light" | "dark";
 const KEY = "kdi.appearance";
 const listeners = new Set<() => void>();
 
-export const THEME_SCRIPT = `(function(){try{var a=localStorage.getItem("${KEY}")||"system";var d=a==="dark"||(a==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";}catch(e){document.documentElement.dataset.theme="light";}})();`;
+export const THEME_SCRIPT = `(function(){try{var a=localStorage.getItem("${KEY}")||"dark";var d=a==="dark"||(a==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
 
 function read(): Appearance {
-	if (typeof localStorage === "undefined") return "system";
+	if (typeof localStorage === "undefined") return "dark";
 	const v = localStorage.getItem(KEY);
-	return v === "light" || v === "dark" ? v : "system";
+	return v === "light" || v === "system" ? v : "dark";
 }
 
 function resolve(a: Appearance): "light" | "dark" {
@@ -29,7 +29,7 @@ function apply(a: Appearance) {
 	document.head.appendChild(style);
 	root.dataset.theme = resolve(a);
 	const meta = document.querySelector('meta[name="theme-color"]');
-	meta?.setAttribute("content", root.dataset.theme === "dark" ? "#000000" : "#f2f2f7");
+	meta?.setAttribute("content", root.dataset.theme === "dark" ? "#09090b" : "#f2f2f4");
 	void getComputedStyle(root).opacity;
 	requestAnimationFrame(() => style.remove());
 }
@@ -53,6 +53,6 @@ export function useAppearance(): Appearance {
 			return () => listeners.delete(cb);
 		},
 		read,
-		() => "system",
+		() => "dark",
 	);
 }

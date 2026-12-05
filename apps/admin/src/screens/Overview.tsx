@@ -17,17 +17,17 @@ import { Group, Row } from "@/components/ui/group";
 import { Icon } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
-import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/states";
 import { Status } from "@/components/ui/status";
 import { Tile, type Tint } from "@/components/ui/tile";
 import { notify } from "@/components/ui/toast";
 import { api, ApiRequestError } from "@/lib/api";
 import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatus, viewUrl } from "@/lib/format";
-import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKnowledgeStatus, usePosts, useStoreStatus } from "@/lib/queries";
+import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKeywords, useKnowledgeStatus, usePosts, useStoreStatus } from "@/lib/queries";
 import { useDocumentTitle } from "@/lib/title";
 import { cn } from "@/lib/utils";
-import { runErrorText } from "@/lib/words";
+import { duration, runErrorText, TRIGGER_WORD } from "@/lib/words";
+import { describeRun, when } from "@/lib/run-story";
 import { jobGlyph } from "@/lib/glyphs";
 
 gsap.registerPlugin(useGSAP);
@@ -135,16 +135,24 @@ function PublishingControl({ site, onBlocked }: { site: Site; onBlocked: (b: Set
 		}
 	};
 
+	// Going live publishes to a client's site, so it takes one deliberate press of a labelled
+	// button; a segmented control would also switch on a stray arrow key.
+	const [busy, setBusy] = useState(false);
+	const press = async () => {
+		setBusy(true);
+		try {
+			await change(paused ? "live" : "paused");
+		} finally {
+			setBusy(false);
+		}
+	};
 	return (
-		<Segmented
-			label="Publishing"
-			value={paused ? "paused" : "live"}
-			onChange={(v) => void change(v)}
-			segments={[
-				{ value: "live", label: "Live" },
-				{ value: "paused", label: "Paused" },
-			]}
-		/>
+		<div className="flex items-center gap-2">
+			<Status tone={paused ? "neutral" : "success"}>{paused ? "Paused" : "Live"}</Status>
+			<Button size="md" variant={paused ? "primary" : "secondary"} busy={busy} onClick={() => void press()}>
+				{paused ? "Go live" : "Pause"}
+			</Button>
+		</div>
 	);
 }
 
@@ -321,9 +329,12 @@ function NextStep({ site }: { site: Site }) {
 	const qc = useQueryClient();
 	if (!counts || posts.isPending)
 		return (
-			<section aria-label="Next step" aria-busy="true" className="surface px-4 py-5">
-				<div className="skeleton h-8 w-56" />
-				<div className="skeleton mt-3 h-3.5 w-72" />
+			<section aria-label="Up next" aria-busy="true" className="shell">
+				<div className="skeleton mx-4 mb-2.5 mt-2 h-3.5 w-16" />
+				<div className="surface px-4 py-5">
+					<div className="skeleton h-8 w-56" />
+					<div className="skeleton mt-3 h-3.5 w-72" />
+				</div>
 			</section>
 		);
 	const held = posts.data?.posts.filter((p) => p.state === "held").length ?? 0;
@@ -385,7 +396,11 @@ function NextStep({ site }: { site: Site }) {
 			);
 	}
 	return (
-		<section aria-label="Next step" className="surface flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center">
+		<section aria-labelledby="next-title" className="shell">
+			<h2 id="next-title" className="px-4 pb-2 pt-1.5 text-callout font-semibold text-foreground">
+				Up next
+			</h2>
+			<div className="surface flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center">
 			<Tile icon={icon} tint={tint} size="lg" className="max-sm:hidden" />
 			<div className="min-w-0 flex-1">
 				<p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -395,6 +410,7 @@ function NextStep({ site }: { site: Site }) {
 				<p className="mt-1 max-w-[60ch] text-callout text-muted-foreground">{why}</p>
 			</div>
 			<div className="shrink-0">{action}</div>
+		</div>
 		</section>
 	);
 }
@@ -427,35 +443,50 @@ function CountUp({ value, format = (n: number) => String(Math.round(n)), classNa
 
 /* ----------------------------------------------------------- today & spend */
 
-/** Where content is right now: each stage of the pipeline with its count, linking to where it's handled. */
+/**
+ * Where content is right now, card on card: one inner card per stage with its count and the
+ * actual item at the front of it (the top question, the next post), so the number has a face.
+ */
 function Pipeline({ site }: { site: Site }) {
 	const counts = useKeywordCounts(site.id);
+	const toReview = useKeywords(site.id, "new");
+	const backlog = useKeywords(site.id, "approved");
 	const posts = usePosts(site.id);
 	const digest = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
-	const by = (states: string[]) => posts.data?.posts.filter((p) => states.includes(p.state)).length;
-	const stages: { label: string; n: number | undefined; to: string; search?: Record<string, string>; tone?: "warning" }[] = [
-		{ label: "To review", n: counts?.new, to: "/sites/$slug/keywords" },
-		{ label: "Backlog", n: counts?.approved, to: "/sites/$slug/keywords", search: { tab: "backlog" } },
-		{ label: "Being written", n: by(["briefed", "drafted", "checked"]), to: "/sites/$slug/posts", search: { tab: "drafts" } },
-		{ label: "Held", n: by(["held"]), to: "/sites/$slug/posts", search: { tab: "held" }, tone: "warning" },
-		{ label: "Live", n: by(["published", "refreshed"]), to: "/sites/$slug/posts", search: { tab: "live" } },
+	const newest = (states: string[]) =>
+		[...(posts.data?.posts ?? [])].filter((p) => states.includes(p.state)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+	const writing = newest(["briefed", "drafted", "checked"]);
+	const held = newest(["held"]);
+	const live = newest(["published", "refreshed"]);
+	const stages: { label: string; n: number | undefined; to: string; search?: Record<string, string>; front?: string | null; empty: string; tone?: "warning" }[] = [
+		{ label: "To review", n: counts?.new, to: "/sites/$slug/keywords", front: toReview.data?.keywords[0]?.question, empty: "Research runs on Mondays" },
+		{ label: "Backlog", n: counts?.approved, to: "/sites/$slug/keywords", search: { tab: "backlog" }, front: backlog.data?.keywords[0]?.question, empty: `The writer takes ${site.profile.dailyCap} a day` },
+		{ label: "Being written", n: posts.data ? writing.length : undefined, to: "/sites/$slug/posts", search: { tab: "drafts" }, front: writing[0]?.title, empty: "Nothing in progress" },
+		{ label: "Held", n: posts.data ? held.length : undefined, to: "/sites/$slug/posts", search: { tab: "held" }, front: held[0]?.title, empty: "Every check passed", tone: "warning" },
+		{ label: "Live", n: posts.data ? live.length : undefined, to: "/sites/$slug/posts", search: { tab: "live" }, front: live[0]?.title, empty: "Nothing published yet" },
 	];
 	const d = digest.data?.digest;
 	return (
-		<Group
-			title="Pipeline"
-			titleId="pipeline-title"
-			action={d ? <span className="text-footnote text-muted-foreground">Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent</span> : undefined}
-		>
-			{/* Phones swipe the stages sideways; wider screens show all five in a row. */}
-			<ol className="flex snap-x overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible">
-				{stages.map((st, i) => (
-					<li key={st.label} className="relative min-w-[6.5rem] shrink-0 snap-start border-separator [&:not(:last-child)]:border-e sm:min-w-0">
+		<section aria-labelledby="pipeline-title" className="shell">
+			<div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
+				<h2 id="pipeline-title" className="text-callout font-semibold text-foreground">
+					Pipeline
+				</h2>
+				{d ? (
+					<span className="truncate text-footnote text-muted-foreground">
+						Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent
+					</span>
+				) : null}
+			</div>
+			{/* Phones swipe the stages sideways; wider screens show all five. */}
+			<ol className="flex snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible">
+				{stages.map((st) => (
+					<li key={st.label} className="min-w-[9.5rem] shrink-0 snap-start sm:min-w-0">
 						<Link
 							to={st.to as "/sites/$slug/keywords"}
 							params={{ slug: site.slug }}
 							search={st.search as never}
-							className="flex h-full flex-col gap-1 px-4 py-3.5 outline-none transition-colors hover:bg-card-hover focus-visible:bg-card-hover"
+							className="surface flex h-full flex-col gap-1 px-4 py-3 outline-none transition-colors hover:bg-card-hover focus-visible:bg-card-hover"
 						>
 							<span className="text-footnote text-muted-foreground">{st.label}</span>
 							{st.n === undefined ? (
@@ -463,16 +494,12 @@ function Pipeline({ site }: { site: Site }) {
 							) : (
 								<span className={cn("font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular", st.tone === "warning" && st.n > 0 ? "text-warning" : "text-foreground")}>{st.n}</span>
 							)}
+							<span className="mt-0.5 line-clamp-2 text-footnote text-muted-foreground">{st.n ? (st.front ?? "") : st.empty}</span>
 						</Link>
-						{i < stages.length - 1 ? (
-							<span aria-hidden="true" className="absolute -end-2.5 top-1/2 z-10 hidden size-5 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground sm:inline-flex">
-								<Icon icon={ArrowRight01Icon} size={12} strokeWidth={2.25} className="rtl:-scale-x-100" />
-							</span>
-						) : null}
 					</li>
 				))}
 			</ol>
-		</Group>
+		</section>
 	);
 }
 
@@ -498,6 +525,14 @@ function RunsCalendar({ site }: { site: Site }) {
 	});
 	const max = Math.max(1, ...buckets.map((b) => b.total));
 	const lastFailure = (q.data?.runs ?? []).find((r) => r.status === "failed" || r.status === "refused");
+	const since = days[0]!.getTime();
+	const byJob = Object.entries(
+		(q.data?.runs ?? [])
+			.filter((r) => r.job !== "knowledge-embed" && Date.parse(r.createdAt) >= since)
+			.reduce<Record<string, number>>((acc, r) => ({ ...acc, [r.job]: (acc[r.job] ?? 0) + 1 }), {}),
+	)
+		.sort((a, b) => b[1] - a[1])
+		.slice(0, 4);
 	const failed = buckets.reduce((n, b) => n + b.failed, 0);
 	const total = buckets.reduce((n, b) => n + b.total, 0);
 	const weekday = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
@@ -538,7 +573,7 @@ function RunsCalendar({ site }: { site: Site }) {
 				<ErrorState what="runs" onRetry={() => q.refetch()} retrying={q.isFetching} />
 			) : (
 				<>
-				<div className="flex flex-1 flex-col justify-center p-4">
+				<div className="p-4">
 					<div aria-hidden="true" className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-caption text-muted-foreground">
 						{days.slice(0, 7).map((d) => (
 							<span key={d.toISOString()}>{weekday.format(d)}</span>
@@ -569,6 +604,22 @@ function RunsCalendar({ site }: { site: Site }) {
 						})}
 					</ol>
 				</div>
+				{byJob.length ? (
+					<ul className="flex-1 space-y-1.5 border-t border-separator px-4 py-3" aria-label="Runs by job">
+						{byJob.map(([job, n]) => {
+							const g = jobGlyph(job);
+							return (
+								<li key={job} className="flex items-center gap-2.5 text-footnote">
+									<Tile icon={g.icon} tint={g.tint} />
+									<span className="min-w-0 flex-1 truncate text-foreground">{jobLabel(job)}</span>
+									<span className="text-muted-foreground tabular">{n}</span>
+								</li>
+							);
+						})}
+					</ul>
+				) : (
+					<div className="flex-1" />
+				)}
 				<div className="flex items-center gap-2 border-t border-separator px-4 py-2.5 text-footnote">
 					{lastFailure ? (
 						<>
@@ -593,13 +644,25 @@ function RunsCalendar({ site }: { site: Site }) {
 function Spend({ site }: { site: Site }) {
 	const q = useQuery({ queryKey: keys.spend(site.id), queryFn: () => api.spend(site.id), staleTime: 30_000 });
 	const title = q.data ? `Spend in ${monthName(q.data.month)}` : "Spend this month";
+	// A straight-line projection from the month so far; labelled as a pace, not a forecast.
+	const pace = (() => {
+		if (!q.data) return null;
+		const now = new Date();
+		const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+		return (q.data.monthToDateUsd / Math.max(1, now.getDate())) * days;
+	})();
+	const jobs = q.data ? [...q.data.byJob].sort((a, b) => b.costUsd - a.costUsd).slice(0, 4) : [];
+	const top = Math.max(0.0001, ...jobs.map((j) => j.costUsd));
 	return (
-		<section aria-labelledby="spend-title" className="surface flex flex-col">
-			<h2 id="spend-title" className="px-4 pt-3.5 text-callout font-semibold text-foreground">
-				{title}
-			</h2>
+		<section aria-labelledby="spend-title" className="shell flex flex-col">
+			<div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
+				<h2 id="spend-title" className="text-callout font-semibold text-foreground">
+					{title}
+				</h2>
+				{pace !== null && q.data ? <span className="text-footnote text-muted-foreground">On pace for {moneyWhole(pace)}</span> : null}
+			</div>
 			{q.isPending ? (
-				<div className="flex items-center gap-5 p-4" aria-busy="true">
+				<div className="surface flex flex-1 items-center gap-4 p-4" aria-busy="true">
 					<div className="skeleton size-16 rounded-full" />
 					<div className="flex-1 space-y-3">
 						<div className="skeleton h-7 w-28" />
@@ -607,49 +670,54 @@ function Spend({ site }: { site: Site }) {
 					</div>
 				</div>
 			) : q.error ? (
-				<ErrorState what="spend" onRetry={() => q.refetch()} retrying={q.isFetching} />
+				<div className="surface">
+					<ErrorState what="spend" onRetry={() => q.refetch()} retrying={q.isFetching} />
+				</div>
 			) : (
-				<>
-					<div className="flex flex-1 items-center gap-4 px-4 py-3">
+				<div className="flex flex-1 flex-col gap-1.5">
+					<div className="surface flex flex-1 items-center gap-4 px-4 py-3">
 						<BudgetRing spent={q.data.monthToDateUsd} budget={q.data.monthlyBudgetUsd} reached={q.data.budgetReached} />
 						<div className="min-w-0">
 							<p className="font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">{money(q.data.monthToDateUsd)}</p>
-							<p className="text-callout text-muted-foreground">
-								of {moneyWhole(q.data.monthlyBudgetUsd)} budget, {money(Math.max(0, q.data.remainingUsd))} left
+							<p className="text-footnote text-muted-foreground">
+								of {moneyWhole(q.data.monthlyBudgetUsd)}, {money(Math.max(0, q.data.remainingUsd))} left
 							</p>
 							{q.data.budgetReached ? (
 								<Status tone="danger" className="mt-2">
 									Budget reached. Model calls stop until next month.
 								</Status>
 							) : null}
+							<dl className="mt-2.5 grid grid-cols-2 gap-x-4 text-footnote">
+								<dt className="text-muted-foreground">Daily average</dt>
+								<dt className="text-muted-foreground">Resets</dt>
+								<dd className="text-foreground tabular">{money(q.data.monthToDateUsd / Math.max(1, new Date().getDate()))}</dd>
+								<dd className="text-foreground">{new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}</dd>
+							</dl>
 						</div>
 					</div>
-					{q.data.byJob.length ? (
-						<div className="border-t border-separator px-4 pb-3 pt-2.5">
-							<p className="mb-0.5 text-footnote font-medium text-muted-foreground">Where it went</p>
-							<ul>
-								{[...q.data.byJob]
-									.sort((a, b) => b.costUsd - a.costUsd)
-									.slice(0, 3)
-									.map((j) => (
-										<li key={j.job} className="flex items-baseline justify-between gap-3 text-footnote leading-5">
-											<span className="truncate text-foreground">{jobLabel(j.job)}</span>
-											<span className="shrink-0 text-muted-foreground tabular">{money(j.costUsd)}</span>
-										</li>
-									))}
-							</ul>
-						</div>
+					{jobs.length ? (
+						<ul className="surface space-y-1.5 px-4 py-3" aria-label="Spend by job">
+							{jobs.map((j) => (
+								<li key={j.job}>
+									<div className="flex items-baseline justify-between gap-3 text-footnote">
+										<span className="truncate text-foreground">
+											{jobLabel(j.job)} <span className="text-muted-foreground">· {j.runs} {j.runs === 1 ? "run" : "runs"}</span>
+										</span>
+										<span className="shrink-0 text-muted-foreground tabular">{money(j.costUsd)}</span>
+									</div>
+									<div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-fill">
+										<div className="h-full rounded-full" style={{ width: `${(j.costUsd / top) * 100}%`, background: `var(--tint-${jobGlyph(j.job).tint})` }} />
+									</div>
+								</li>
+							))}
+						</ul>
 					) : null}
-				</>
+				</div>
 			)}
 		</section>
 	);
 }
 
-/**
- * Spend against budget as a ring, the way Apple shows progress toward a goal. The ring
- * answers one question: how much of this month's budget is gone. It draws in once (GSAP).
- */
 function BudgetRing({ spent, budget, reached }: { spent: number; budget: number; reached: boolean }) {
 	const share = budget > 0 ? Math.min(1, spent / budget) : 0;
 	const r = 46;
@@ -693,10 +761,14 @@ function RecentRuns({ site }: { site: Site }) {
 		refetchInterval: (query) => runsRefetchInterval(query.state.data?.runs),
 		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),
 	});
+	const posts = usePosts(site.id);
+	const titleOf = (id: string) => posts.data?.posts.find((p) => p.id === id)?.title ?? undefined;
 	return (
 		<Group
 			title="Recent runs"
 			titleId="runs-title"
+			className="flex flex-col"
+			bodyClassName="flex-1"
 			action={
 				<Link to="/sites/$slug/activity" params={{ slug: site.slug }} className="-me-1.5 -my-0.5 rounded-md px-1.5 py-0.5 text-footnote text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
 					All activity
@@ -710,40 +782,40 @@ function RecentRuns({ site }: { site: Site }) {
 			) : q.data.runs.length === 0 ? (
 				<EmptyState title="No runs yet">Scheduled jobs start once the site is live. Run one now from Run job.</EmptyState>
 			) : (
-				q.data.runs.map((r) => <RunRow key={r.id} run={r} />)
+				q.data.runs.map((r) => <RunRow key={r.id} run={r} titleOf={titleOf} />)
 			)}
 		</Group>
 	);
 }
 
-function RunRow({ run }: { run: Run }) {
+/** A run as what it did: the job, the outcome in a sentence, when it finished and what it cost. */
+function RunRow({ run, titleOf }: { run: Run; titleOf: (id: string) => string | undefined }) {
 	const s = runStatus(run);
 	const at = run.finishedAt ?? run.startedAt ?? run.createdAt;
-	const failed = run.status === "failed" || run.status === "refused";
-	const error = failed ? runErrorText(run) : null;
+	const story = describeRun(run, titleOf);
+	const took = (() => {
+		const d = duration(run);
+		return d === "0 s" ? null : d;
+	})();
+	const g = jobGlyph(run.job);
 	return (
-		<Row
-			leading={<Tile icon={jobGlyph(run.job).icon} tint={jobGlyph(run.job).tint} />}
-			title={jobLabel(run.job)}
-			detail={
-				error ? (
-					<span className="text-danger" title={run.error ?? undefined}>
-						{error}
-					</span>
-				) : undefined
-			}
-			trailing={
-				<>
-					{/* A glyph plus the word: success stays quiet, anything else is coloured. */}
-					<span className={cn("inline-flex items-center gap-1.5 text-footnote [&>.word]:max-sm:sr-only", s.tone === "success" ? "text-muted-foreground" : s.tone === "danger" ? "text-danger" : s.tone === "warning" ? "text-warning" : "text-muted-foreground")}>
-						<Icon icon={run.status === "succeeded" ? Tick02Icon : failed ? Alert02Icon : Clock01Icon} size={14} strokeWidth={2} className={run.status === "succeeded" ? "text-success" : undefined} />
-						<span className="word">{s.word}</span>
-					</span>
-					<time dateTime={at} title={fullDate(at)} className="w-20 text-end text-footnote text-muted-foreground tabular">
-						{ago(at)}
-					</time>
-				</>
-			}
-		/>
+		<div className="relative flex min-h-14 items-start gap-3 px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:start-[3.25rem] before:top-0 before:h-px before:bg-separator first:before:hidden">
+			<Tile icon={g.icon} tint={g.tint} className="mt-0.5" />
+			<div className="min-w-0 flex-1">
+				<p className="flex items-center gap-2 text-body text-foreground">
+					<span className="truncate font-medium">{jobLabel(run.job)}</span>
+					{run.status === "succeeded" ? null : <Status tone={s.tone}>{s.word}</Status>}
+				</p>
+				<p className={cn("truncate text-footnote", story?.tone === "danger" ? "text-danger" : story?.tone === "warning" ? "text-warning" : "text-muted-foreground")} title={story?.text}>
+					{story?.text ?? TRIGGER_WORD[run.trigger]}
+				</p>
+			</div>
+			<div className="shrink-0 text-end">
+				<time dateTime={at} title={fullDate(at)} className="block text-footnote text-foreground tabular">
+					{when(at)}
+				</time>
+				<span className="block text-footnote text-muted-foreground tabular">{[took, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ") || TRIGGER_WORD[run.trigger]}</span>
+			</div>
+		</div>
 	);
 }

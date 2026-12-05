@@ -1,6 +1,8 @@
 /**
- * Grouped lists: related rows on one hairline-edged surface, divided by hairlines that
- * start at the text, not the edge. Header and footer sit outside the surface.
+ * A section, card on card: an outer card (shell) holds the section's header and, inside it,
+ * the content on an inner card (surface). Rows on the inner card are divided by hairlines
+ * that start where the text does. Header text and inner-card content share one edge, 16px
+ * in from the inner card (22px from the shell).
  */
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -19,7 +21,7 @@ export function Group({
 }: {
 	title?: ReactNode;
 	titleId?: string;
-	/** A small control beside the header, e.g. "All activity". */
+	/** A small control or note on the header's trailing side, e.g. "All activity". */
 	action?: ReactNode;
 	footer?: ReactNode;
 	children: ReactNode;
@@ -27,9 +29,9 @@ export function Group({
 	bodyClassName?: string;
 }) {
 	return (
-		<section className={cn("min-w-0", className)} aria-labelledby={title && titleId ? titleId : undefined}>
+		<section className={cn("shell min-w-0", className)} aria-labelledby={title && titleId ? titleId : undefined}>
 			{title || action ? (
-				<div className="mb-2 flex min-h-6 items-baseline justify-between gap-3">
+				<div className="flex min-h-9 items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
 					{title ? (
 						<h2 id={titleId} className="text-callout font-semibold text-foreground">
 							{title}
@@ -41,7 +43,7 @@ export function Group({
 				</div>
 			) : null}
 			<div className={cn("surface overflow-hidden", bodyClassName)}>{children}</div>
-			{footer ? <div className="mt-2 text-footnote text-muted-foreground">{footer}</div> : null}
+			{footer ? <div className="px-4 pb-1 pt-2 text-footnote text-muted-foreground">{footer}</div> : null}
 		</section>
 	);
 }
