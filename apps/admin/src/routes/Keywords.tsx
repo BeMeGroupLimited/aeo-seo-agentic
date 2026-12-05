@@ -488,16 +488,25 @@ function KeywordRow(p: RowProps) {
 				{k.intent ? INTENT_LABELS[k.intent] : <Missing />}
 			</div>
 			<div className="kw-col-gap tabular" role="cell">
-				{gap === null ? <Missing /> : gap}
+				{gap === null ? (
+					<Missing />
+				) : (
+					<span className="gap">
+						<span className="gap-track" aria-hidden="true">
+							<span className="gap-fill" style={{ transform: `scaleX(${Math.max(0, Math.min(1, gap / 100))})` }} />
+						</span>
+						<span>{gap}</span>
+					</span>
+				)}
 			</div>
 			<div className="kw-col-actions" role="cell">
 				{p.status !== "approved" ? (
-					<button className="icon-btn kw-action" type="button" onClick={p.onApprove} aria-label={`Approve “${k.question}”`} title="Approve (A)">
+					<button className="icon-btn kw-action" data-kind="approve" type="button" onClick={p.onApprove} aria-label={`Approve “${k.question}”`} title="Approve (A)">
 						<Icon name="check" />
 					</button>
 				) : null}
 				{p.status !== "rejected" ? (
-					<button className="icon-btn kw-action" type="button" onClick={p.onReject} aria-label={`Reject “${k.question}”`} title="Reject (R)">
+					<button className="icon-btn kw-action" data-kind="reject" type="button" onClick={p.onReject} aria-label={`Reject “${k.question}”`} title="Reject (R)">
 						<Icon name="cross" />
 					</button>
 				) : null}

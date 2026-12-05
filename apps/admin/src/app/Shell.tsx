@@ -9,7 +9,8 @@ import type { Site } from "@aeo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { Icon } from "../components/Icon.tsx";
+import { Icon, type IconName } from "../components/Icon.tsx";
+import { SiteTile } from "../components/SiteTile.tsx";
 import { api } from "../lib/api.ts";
 import { useCurrentSite, useKeywordCounts, usePosts, useSession } from "../lib/queries.ts";
 
@@ -63,22 +64,28 @@ function SidebarContents({ site, sites }: { site: Site | undefined; sites: Site[
 			<SiteSwitcher site={site} sites={sites} />
 			{site ? (
 				<nav className="nav" aria-label={site.profile.name}>
-					<NavItem to={`/sites/${site.slug}`} end>
+					<NavItem to={`/sites/${site.slug}`} icon="overview" end>
 						Overview
 					</NavItem>
-					<NavItem to={`/sites/${site.slug}/keywords`} count={counts?.new} countLabel="to review">
+					<NavItem to={`/sites/${site.slug}/keywords`} icon="keywords" count={counts?.new} countLabel="to review">
 						Keywords
 					</NavItem>
-					<NavItem to={`/sites/${site.slug}/posts`} count={held} countLabel="held">
+					<NavItem to={`/sites/${site.slug}/posts`} icon="posts" count={held} countLabel="held">
 						Posts
 					</NavItem>
-					<NavItem to={`/sites/${site.slug}/knowledge`}>Knowledge</NavItem>
-					<NavItem to={`/sites/${site.slug}/activity`}>Activity</NavItem>
-					<NavItem to={`/sites/${site.slug}/settings`}>Settings</NavItem>
+					<NavItem to={`/sites/${site.slug}/knowledge`} icon="knowledge">
+						Knowledge
+					</NavItem>
+					<NavItem to={`/sites/${site.slug}/activity`} icon="activity">
+						Activity
+					</NavItem>
+					<NavItem to={`/sites/${site.slug}/settings`} icon="settings">
+						Settings
+					</NavItem>
 				</nav>
 			) : (
 				<nav className="nav" aria-label="All sites">
-					<NavItem to="/sites" end>
+					<NavItem to="/sites" icon="sites" end>
 						Sites
 					</NavItem>
 				</nav>
@@ -90,10 +97,11 @@ function SidebarContents({ site, sites }: { site: Site | undefined; sites: Site[
 	);
 }
 
-function NavItem({ to, end, count, countLabel, children }: { to: string; end?: boolean; count?: number; countLabel?: string; children: ReactNode }) {
+function NavItem({ to, end, icon, count, countLabel, children }: { to: string; end?: boolean; icon: IconName; count?: number; countLabel?: string; children: ReactNode }) {
 	return (
 		<NavLink to={to} end={end} className="nav-item">
-			<span>{children}</span>
+			<Icon name={icon} />
+			<span className="nav-label">{children}</span>
 			{count ? (
 				<span className="nav-count tabular" aria-label={`${count} ${countLabel ?? ""}`.trim()}>
 					{count}
@@ -115,6 +123,13 @@ function SiteSwitcher({ site, sites, compact }: { site: Site | undefined; sites:
 	return (
 		<Menu.Root>
 			<Menu.Trigger className={compact ? "switcher switcher-compact" : "switcher"} aria-label={site ? `Site: ${site.profile.name}. Switch site` : "All sites. Choose a site"}>
+				{site ? (
+					<SiteTile site={site} size={compact ? "small" : "regular"} />
+				) : (
+					<span className="site-tile site-tile-all" data-size={compact ? "small" : "regular"} aria-hidden="true">
+						<Icon name="sites" size={16} />
+					</span>
+				)}
 				<span className="switcher-text">
 					<span className="switcher-name">{site?.profile.name ?? "All sites"}</span>
 					{site && !compact ? <span className="switcher-domain">{site.profile.domain}</span> : null}
@@ -127,6 +142,7 @@ function SiteSwitcher({ site, sites, compact }: { site: Site | undefined; sites:
 						<Menu.RadioGroup value={site?.id ?? ""}>
 							{sites.map((s) => (
 								<Menu.RadioItem key={s.id} value={s.id} className="popup-item" closeOnClick onClick={() => goTo(s)}>
+									<SiteTile site={s} size="small" />
 									<span className="popup-item-text">
 										{s.profile.name}
 										<span className="popup-item-detail">{s.profile.domain}</span>
@@ -161,6 +177,9 @@ function AccountMenu() {
 	return (
 		<Menu.Root>
 			<Menu.Trigger className="account" aria-label={`Account: ${email}`}>
+				<span className="avatar" aria-hidden="true">
+					{email.charAt(0).toUpperCase()}
+				</span>
 				<span className="account-email">{email}</span>
 				<Icon name="selector" />
 			</Menu.Trigger>

@@ -83,9 +83,12 @@ export function SignIn() {
 	return (
 		<main className="signin">
 			<form className="signin-column" onSubmit={onSubmit} noValidate>
-				<h1 className="wordmark">
-					<span className="visually-hidden">Sign in to </span>KDI
-				</h1>
+				<div className="signin-head">
+					<span className="app-mark" aria-hidden="true">
+						K
+					</span>
+					<h1 className="signin-title">Sign in to KDI</h1>
+				</div>
 
 				<div className="field">
 					<label className="field-label" htmlFor="email">
@@ -155,7 +158,7 @@ export function SignIn() {
 					) : null}
 				</div>
 
-				<button className="btn btn-primary btn-block signin-submit" type="submit" disabled={busy !== null}>
+				<button className="btn btn-primary btn-large btn-block signin-submit" type="submit" disabled={busy !== null}>
 					{busy === "login" ? "Signing in…" : "Continue"}
 				</button>
 

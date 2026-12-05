@@ -1,12 +1,15 @@
 /*
  * KDI admin design system (docs/design.md). Every other stylesheet uses only
- * these tokens. Light theme only for now.
+ * these tokens. Light and dark follow the system setting.
  *
- * Colour: one cool neutral ramp (hue 265), ink-black primary actions, one
- * accent (hue 255) for focus, selection and links. Status colours are muted
- * and always paired with a word. Contrast pairs were measured (WCAG 2):
- * ink 17.7:1, text-secondary 7.1:1, text-tertiary 4.8:1 on the selected
- * fill, accent 6.1:1, input border 3.1:1 against white.
+ * The look follows Apple's Human Interface Guidelines: the system font (SF Pro
+ * on Apple devices, Inter Variable elsewhere), a grouped layout (white cards on
+ * a soft grey canvas), Apple's label greys, system blue for primary actions,
+ * focus and selection, and Apple's accessible status colours, always paired
+ * with a word. Contrast pairs (WCAG 2, light): text 16.8:1, secondary 5.1:1 on
+ * white and 4.7:1 on the canvas, tertiary 4.6:1 on white, primary button label
+ * 4.7:1, success 4.8:1, warning 5.3:1, danger 5.4:1 on white. Dark: secondary
+ * 6.6:1, tertiary 4.7:1, link 5.6:1, danger 5.0:1 on the card.
  */
 
 @font-face {
@@ -18,81 +21,119 @@
 }
 
 :root {
-	/* --- neutral ramp (primitives; components use the roles below) */
-	--gray-0: oklch(1 0 0);
-	--gray-25: oklch(0.985 0.002 265);
-	--gray-50: oklch(0.976 0.003 265);
-	--gray-100: oklch(0.955 0.004 265);
-	--gray-150: oklch(0.935 0.006 265);
-	--gray-200: oklch(0.92 0.004 265);
-	--gray-300: oklch(0.88 0.006 265);
-	--gray-400: oklch(0.66 0.01 265);
-	--gray-500: oklch(0.52 0.012 265);
-	--gray-600: oklch(0.46 0.014 265);
-	--gray-800: oklch(0.32 0.012 265);
-	--gray-900: oklch(0.21 0.012 265);
+	color-scheme: light dark;
 
-	--blue-50: oklch(0.955 0.025 255);
-	--blue-500: oklch(0.55 0.16 255);
-	--blue-600: oklch(0.5 0.15 255);
+	/* --- neutral ramp (Apple greys, hue 286) */
+	--gray-0: oklch(1 0 0); /* #ffffff */
+	--gray-25: oklch(0.985 0.002 286); /* #fbfbfd */
+	--gray-50: oklch(0.971 0.003 286); /* #f5f5f7 */
+	--gray-100: oklch(0.944 0.005 286); /* #ececf0 */
+	--gray-200: oklch(0.932 0.007 286); /* #e8e8ed */
+	--gray-300: oklch(0.865 0.007 286); /* #d2d2d7 */
+	--gray-400: oklch(0.711 0.007 286); /* #a1a1a6 */
+	--gray-500: oklch(0.56 0.008 286); /* #737378 */
+	--gray-600: oklch(0.54 0.008 286); /* #6e6e73 */
+	--gray-800: oklch(0.294 0.004 286); /* #2c2c2e */
+	--gray-850: oklch(0.227 0.004 286); /* #1c1c1e */
+	--gray-900: oklch(0.232 0.004 286); /* #1d1d1f */
+	--gray-950: oklch(0.17 0.003 286); /* #111113 */
 
-	/* --- colour roles */
-	--color-canvas: var(--gray-0);
-	--color-chrome: var(--gray-50); /* sidebar and top bar, one colour top to bottom */
-	--color-fill-hover: var(--gray-100); /* controls on canvas or chrome */
-	--color-fill-pressed: var(--gray-150);
-	--color-fill-muted: var(--gray-50); /* skeletons, quiet blocks */
-	--color-row-hover: var(--gray-25);
-	--color-row-checked: var(--gray-50);
-	--color-row-selected: var(--gray-100);
-	--color-nav-hover: var(--gray-100);
-	--color-nav-current: var(--gray-150);
-	--color-hairline: var(--gray-200);
-	--color-border-control: var(--gray-400);
-	--color-meter-track: var(--gray-300);
+	--blue-500: oklch(0.563 0.193 256); /* #0071e3, Apple's web blue */
+	--blue-600: oklch(0.522 0.177 256); /* #0066cc */
+	--blue-400: oklch(0.669 0.181 252); /* #2997ff, links on dark */
 
+	/* --- colour roles: surfaces */
+	--color-canvas: var(--gray-50); /* the grouped background behind cards */
+	--color-surface: var(--gray-0); /* cards, panels, dialogs, inputs */
+	--color-surface-raised: var(--gray-0); /* popovers before their material */
+	--color-chrome: oklch(0.955 0.004 286); /* sidebar and narrow top bar */
+	--color-material: oklch(0.985 0.002 286 / 0.84); /* translucent: menus, the narrow top bar */
+	--color-material-chrome: oklch(0.955 0.004 286 / 0.78);
+
+	/* Fills: Apple's system fills, translucent so they sit on any surface. */
+	--color-fill-1: oklch(0.56 0.01 286 / 0.08); /* hover */
+	--color-fill-2: oklch(0.56 0.01 286 / 0.12); /* segmented track, kbd, code */
+	--color-fill-3: oklch(0.56 0.01 286 / 0.18); /* pressed, current nav row */
+	--color-fill-hover: var(--color-fill-1);
+	--color-fill-pressed: var(--color-fill-3);
+	--color-fill-muted: var(--color-fill-1); /* skeletons, quiet blocks */
+	--color-row-hover: oklch(0.56 0.01 286 / 0.05);
+	--color-row-checked: oklch(0.563 0.193 256 / 0.07);
+	--color-row-selected: oklch(0.563 0.193 256 / 0.1); /* the cursor or open row: a blue tint */
+	--color-nav-hover: var(--color-fill-1);
+	--color-nav-current: var(--color-fill-3);
+
+	--color-hairline: oklch(0.35 0.01 286 / 0.13); /* separators inside cards */
+	--color-hairline-strong: oklch(0.35 0.01 286 / 0.2); /* chrome edges */
+	--color-border-control: oklch(0.35 0.01 286 / 0.22);
+	--color-border-control-hover: oklch(0.35 0.01 286 / 0.34);
+	--color-meter-track: var(--color-fill-2);
+
+	/* --- text */
 	--color-text: var(--gray-900);
 	--color-text-secondary: var(--gray-600);
 	--color-text-tertiary: var(--gray-500);
+	--color-text-quaternary: var(--gray-400); /* glyphs and chevrons only, never text */
 	--color-text-on-ink: var(--gray-0);
-	--color-text-on-ink-muted: oklch(0.78 0.01 265);
-	--color-on-ink-fill: oklch(1 0 0 / 0.12); /* kbd on the ink toast */
-	--color-on-ink-hover: oklch(1 0 0 / 0.1); /* quiet buttons on ink */
-	--color-scrim: oklch(0.21 0.012 265 / 0.24);
+	--color-text-on-ink-muted: oklch(0.8 0.006 286);
+	--color-on-ink-fill: oklch(1 0 0 / 0.14);
+	--color-on-ink-hover: oklch(1 0 0 / 0.1);
+	--color-scrim: oklch(0.17 0.01 286 / 0.28);
 
-	--color-ink: var(--gray-900);
-	--color-ink-hover: var(--gray-800);
+	/* --- actions: system blue. "ink" stays as the name of the strong fill. */
+	--color-primary: var(--blue-500);
+	--color-primary-hover: oklch(0.53 0.19 256);
+	--color-primary-pressed: var(--blue-600);
+	--color-on-primary: var(--gray-0);
+	--color-primary-tint: oklch(0.563 0.193 256 / 0.1); /* tinted buttons, selected nav glyph wells */
+	--color-ink: var(--color-primary);
+	--color-ink-hover: var(--color-primary-hover);
+	--color-hud: oklch(0.232 0.004 286 / 0.94); /* toasts and the bulk bar */
+	--color-hud-solid: var(--gray-900);
 
-	--color-accent: var(--blue-600);
+	--color-accent: var(--blue-600); /* links */
 	--color-focus: var(--blue-500);
-	--color-selection: var(--blue-50);
+	--color-selection: oklch(0.563 0.193 256 / 0.18);
 
-	--color-success: oklch(0.52 0.11 155);
-	--color-danger: oklch(0.53 0.17 25);
-	--color-warning: oklch(0.55 0.12 70);
+	/* --- status: Apple's accessible variants for text, vivid ones for glyphs */
+	--color-success: oklch(0.52 0.14 148); /* #1e7b34 */
+	--color-danger: oklch(0.553 0.225 27); /* #d70015 */
+	--color-warning: oklch(0.552 0.192 35); /* #c93400 */
 	--color-neutral-status: var(--gray-400);
+	--color-success-glyph: oklch(0.68 0.19 147); /* #34c759, slightly deepened for white */
+	--color-warning-glyph: oklch(0.74 0.175 62); /* #ff9500 */
+	--color-danger-glyph: oklch(0.63 0.232 29); /* #ff3b30 */
+	--color-success-tint: oklch(0.68 0.19 147 / 0.12);
+	--color-warning-tint: oklch(0.74 0.175 62 / 0.14);
+	--color-danger-tint: oklch(0.63 0.232 29 / 0.1);
 
-	/* --- type: Inter Variable, hierarchy from weight and spacing */
-	--font-sans: "Inter Variable", "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
-	--font-features: "cv11", "ss01", "ss03";
+	/* --- type: SF Pro on Apple devices, Inter Variable elsewhere */
+	--font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Inter", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+	--font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+	--font-features: "kern";
 
-	--text-display: 2.5rem; /* 40 */
+	--text-display: 2.5rem; /* 40: big figures */
 	--leading-display: 1.1;
-	--tracking-display: -0.025em;
+	--tracking-display: -0.03em;
 
-	--text-title: 1.375rem; /* 22 */
+	--text-large-title: 1.75rem; /* 28: the page title, Apple's large title */
+	--leading-large-title: 1.2143; /* 34 */
+	--tracking-large-title: -0.022em;
+
+	--text-title: 1.375rem; /* 22: dialog and panel titles */
 	--leading-title: 1.2727; /* 28 */
-	--tracking-title: -0.015em;
+	--tracking-title: -0.018em;
 
-	--text-lead: 1.0625rem; /* 17: the question in the details panel */
+	--text-lead: 1.0625rem; /* 17: Apple's headline/body size */
 	--leading-lead: 1.4118; /* 24 */
 
-	--text-heading: 0.9375rem; /* 15 */
-	--leading-heading: 1.3333; /* 20 */
-	--tracking-heading: -0.006em;
+	--text-heading: 1.0625rem; /* 17: section headings, semibold */
+	--leading-heading: 1.2941; /* 22 */
+	--tracking-heading: -0.012em;
 
 	--text-body: 0.875rem; /* 14 */
 	--leading-body: 1.4286; /* 20 */
+	--tracking-body: -0.006em;
 
 	--text-secondary: 0.8125rem; /* 13 */
 	--leading-secondary: 1.3846; /* 18 */
@@ -103,8 +144,9 @@
 	--weight-regular: 400;
 	--weight-medium: 500;
 	--weight-semibold: 600;
+	--weight-bold: 700;
 
-	/* --- space: 8 px base */
+	/* --- space: 8 px base, 4 px half-steps */
 	--space-1: 0.25rem; /* 4 */
 	--space-2: 0.5rem; /* 8 */
 	--space-3: 0.75rem; /* 12 */
@@ -115,36 +157,48 @@
 	--space-8: 3rem; /* 48 */
 	--space-9: 4rem; /* 64 */
 
-	/* --- shape */
-	--radius-control: 8px;
-	--radius-surface: 12px;
-	--radius-small: 6px; /* checkboxes, kbd */
+	/* --- shape: concentric corners (outer = inner + padding) */
+	--radius-card: 16px; /* cards and grouped lists */
+	--radius-surface: 14px; /* popovers, dialogs' inner blocks, notices */
+	--radius-control: 10px; /* inputs, selects, popup items' container */
+	--radius-item: 8px; /* nav rows, popup items, row fills inside a 6 px padded surface */
+	--radius-small: 6px; /* checkboxes, kbd, code */
+	--radius-capsule: 999px; /* buttons, segmented controls, switches */
 	--hairline: 1px;
 
 	/* --- sizes */
 	--control-height: 2.25rem; /* 36 */
 	--control-height-small: 1.75rem; /* 28: row actions */
-	--row-height: 3.5rem; /* 56 */
-	--sidebar-width: 15rem; /* 240 */
-	--topbar-height: 3.5rem; /* 56 */
-	--panel-width: 27.5rem; /* 440 */
-	--content-max: 64rem;
+	--control-height-large: 2.75rem; /* 44: touch and hero actions */
+	--row-height: 3.25rem; /* 52 */
+	--sidebar-width: 15.5rem; /* 248 */
+	--topbar-height: 3.25rem; /* 52 */
+	--panel-width: 28rem; /* 448 */
+	--content-max: 68rem; /* 1088 */
 	--measure: 65ch;
 
-	/* --- elevation: popovers, menus and floating bars only */
+	/* --- elevation: cards sit just off the canvas; popovers and HUDs float */
+	--shadow-card: 0 0 0 0.5px oklch(0.2 0.01 286 / 0.06), 0 1px 2px oklch(0.2 0.01 286 / 0.04), 0 2px 8px -2px oklch(0.2 0.01 286 / 0.04);
 	--shadow-popover:
-		0 0 0 1px oklch(0.21 0.012 265 / 0.06),
-		0 2px 4px oklch(0.21 0.012 265 / 0.04),
-		0 12px 32px -8px oklch(0.21 0.012 265 / 0.16);
+		0 0 0 0.5px oklch(0.2 0.01 286 / 0.12),
+		0 4px 12px oklch(0.2 0.01 286 / 0.08),
+		0 18px 40px -12px oklch(0.2 0.01 286 / 0.22);
 	--shadow-floating:
-		0 0 0 1px oklch(0.21 0.012 265 / 0.08),
-		0 4px 8px oklch(0.21 0.012 265 / 0.06),
-		0 16px 40px -12px oklch(0.21 0.012 265 / 0.24);
-	--shadow-control: inset 0 0 0 1px var(--color-hairline), 0 1px 1px oklch(0.21 0.012 265 / 0.04);
-	--shadow-thumb: 0 1px 2px oklch(0.21 0.012 265 / 0.2);
-	--shadow-segment: 0 0 0 1px oklch(0.21 0.012 265 / 0.06), 0 1px 2px oklch(0.21 0.012 265 / 0.1);
-	--shadow-swatch: inset 0 0 0 1px oklch(0.21 0.012 265 / 0.08);
-	--shadow-panel: -1px 0 0 var(--color-hairline), -16px 0 48px -24px oklch(0.21 0.012 265 / 0.18);
+		0 0 0 0.5px oklch(0.2 0.01 286 / 0.1),
+		0 6px 16px oklch(0.2 0.01 286 / 0.1),
+		0 24px 56px -16px oklch(0.2 0.01 286 / 0.3);
+	--shadow-control: inset 0 0 0 1px var(--color-border-control), 0 1px 1px oklch(0.2 0.01 286 / 0.04);
+	--shadow-thumb: 0 0 0 0.5px oklch(0.2 0.01 286 / 0.04), 0 3px 8px oklch(0.2 0.01 286 / 0.15), 0 3px 1px oklch(0.2 0.01 286 / 0.06);
+	--shadow-segment: 0 0 0 0.5px oklch(0.2 0.01 286 / 0.04), 0 3px 8px oklch(0.2 0.01 286 / 0.12), 0 3px 1px oklch(0.2 0.01 286 / 0.04);
+	--shadow-swatch: inset 0 0 0 1px oklch(0.2 0.01 286 / 0.1);
+	--shadow-panel: -0.5px 0 0 var(--color-hairline-strong), -24px 0 64px -32px oklch(0.2 0.01 286 / 0.28);
+	--shadow-tile: inset 0 0 0 0.5px oklch(0 0 0 / 0.12), inset 0 1px 0 oklch(1 0 0 / 0.18);
+
+	/* --- the account monogram: Apple's grey Contacts monogram */
+	--monogram: linear-gradient(180deg, oklch(0.74 0.008 286), oklch(0.6 0.01 286));
+
+	/* --- materials */
+	--blur-material: blur(24px) saturate(180%);
 
 	/* --- motion: under 300 ms, strong ease-out, nothing on frequent actions */
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -155,11 +209,12 @@
 	--duration-popover: 200ms;
 	--duration-exit: 150ms;
 	--duration-panel: 280ms;
-	--press-scale: 0.96;
+	--press-scale: 0.97;
 
-	/* --- focus ring: accent, 2 px, offset 2 px (4.9:1 against white) */
+	/* --- focus ring: system blue, 3 px soft halo plus a solid 2 px edge */
 	--focus-ring: 2px solid var(--color-focus);
 	--focus-offset: 2px;
+	--focus-halo: 0 0 0 4px oklch(0.563 0.193 256 / 0.22);
 
 	/* --- stacking */
 	--z-sticky: 10;
@@ -173,5 +228,65 @@
 @media (min-resolution: 2dppx) {
 	:root {
 		--hairline: 0.5px;
+	}
+}
+
+/* Dark: Apple's dark greys, elevated surfaces lighter than the canvas. */
+@media (prefers-color-scheme: dark) {
+	:root {
+		--color-canvas: var(--gray-950);
+		--color-surface: var(--gray-850);
+		--color-surface-raised: var(--gray-800);
+		--color-chrome: oklch(0.2 0.003 286);
+		--color-material: oklch(0.26 0.004 286 / 0.86);
+		--color-material-chrome: oklch(0.2 0.003 286 / 0.8);
+
+		--color-fill-1: oklch(0.75 0.01 286 / 0.1);
+		--color-fill-2: oklch(0.75 0.01 286 / 0.16);
+		--color-fill-3: oklch(0.75 0.01 286 / 0.24);
+		--color-row-hover: oklch(0.75 0.01 286 / 0.06);
+		--color-row-checked: oklch(0.669 0.181 252 / 0.12);
+		--color-row-selected: oklch(0.669 0.181 252 / 0.18);
+
+		--color-hairline: oklch(0.9 0.01 286 / 0.1);
+		--color-hairline-strong: oklch(0.9 0.01 286 / 0.14);
+		--color-border-control: oklch(0.9 0.01 286 / 0.2);
+		--color-border-control-hover: oklch(0.9 0.01 286 / 0.32);
+
+		--color-text: oklch(0.971 0.003 286);
+		--color-text-secondary: oklch(0.711 0.007 286); /* #a1a1a6 */
+		--color-text-tertiary: oklch(0.65 0.007 286); /* #8e8e93 */
+		--color-text-quaternary: oklch(0.5 0.007 286);
+		--color-scrim: oklch(0 0 0 / 0.5);
+
+		--color-primary: var(--blue-500);
+		--color-primary-hover: oklch(0.6 0.19 256);
+		--color-primary-pressed: var(--blue-600);
+		--color-primary-tint: oklch(0.669 0.181 252 / 0.18);
+		--color-hud: oklch(0.3 0.004 286 / 0.94);
+		--color-hud-solid: var(--gray-800);
+
+		--color-accent: var(--blue-400);
+		--color-focus: var(--blue-400);
+		--color-selection: oklch(0.669 0.181 252 / 0.32);
+
+		--color-success: oklch(0.756 0.208 147); /* #30d158 */
+		--color-danger: oklch(0.663 0.224 28); /* #ff453a */
+		--color-warning: oklch(0.782 0.171 67); /* #ff9f0a */
+		--color-neutral-status: oklch(0.55 0.007 286);
+		--color-success-glyph: var(--color-success);
+		--color-warning-glyph: var(--color-warning);
+		--color-danger-glyph: var(--color-danger);
+		--color-success-tint: oklch(0.756 0.208 147 / 0.16);
+		--color-warning-tint: oklch(0.782 0.171 67 / 0.16);
+		--color-danger-tint: oklch(0.663 0.224 28 / 0.16);
+
+		--shadow-card: 0 0 0 0.5px oklch(1 0 0 / 0.06);
+		--shadow-popover: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 18px 48px -12px oklch(0 0 0 / 0.6);
+		--shadow-floating: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 24px 64px -16px oklch(0 0 0 / 0.7);
+		--shadow-control: inset 0 0 0 1px var(--color-border-control);
+		--shadow-segment: 0 0 0 0.5px oklch(1 0 0 / 0.08), 0 3px 8px oklch(0 0 0 / 0.3);
+		--shadow-panel: -0.5px 0 0 var(--color-hairline-strong), -24px 0 64px -32px oklch(0 0 0 / 0.6);
+		--focus-halo: 0 0 0 4px oklch(0.669 0.181 252 / 0.3);
 	}
 }

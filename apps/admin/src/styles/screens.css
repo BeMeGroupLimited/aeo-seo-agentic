@@ -21,7 +21,7 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* ---------- sign in */
+/* ---------- sign in: one card on the canvas. It rises in once, the app's one moment of delight. */
 
 .signin {
 	display: grid;
@@ -34,20 +34,76 @@
 .signin-column {
 	display: grid;
 	gap: var(--space-5);
-	width: min(20rem, 100%);
-	margin-bottom: 10vh;
+	width: min(24rem, 100%);
+	margin-bottom: 8vh;
+	padding: var(--space-7) var(--space-6) var(--space-6);
+	border-radius: 24px;
+	background: var(--color-surface);
+	box-shadow: var(--shadow-card);
+	animation: signin-rise 480ms var(--ease-out) both;
 }
 
-.wordmark {
-	margin-bottom: var(--space-3);
+@keyframes signin-rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.98);
+	}
+}
+
+.signin-head {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-4);
+	margin-bottom: var(--space-2);
+	text-align: center;
+}
+
+/* KDI's own mark: an app-icon tile in system blue. */
+.app-mark {
+	display: grid;
+	place-items: center;
+	width: 3.5rem;
+	height: 3.5rem;
+	border-radius: 14px;
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	box-shadow: var(--shadow-tile);
+	font-size: 1.625rem;
+	line-height: 1;
+	font-weight: var(--weight-bold);
+	letter-spacing: -0.02em;
+}
+
+.signin-title {
 	font-size: var(--text-title);
 	line-height: var(--leading-title);
-	font-weight: var(--weight-semibold);
-	letter-spacing: 0.02em;
+	font-weight: var(--weight-bold);
+	letter-spacing: var(--tracking-title);
 }
 
 .signin-submit {
 	margin-top: var(--space-1);
+}
+
+@media (max-width: 30rem) {
+	.signin {
+		align-items: start;
+		padding-top: var(--space-8);
+	}
+	.signin-column {
+		padding: var(--space-6) var(--space-5) var(--space-5);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.signin-column {
+		animation-name: signin-fade;
+	}
+	@keyframes signin-fade {
+		from {
+			opacity: 0;
+		}
+	}
 }
 
 /* ---------- keywords */
@@ -57,11 +113,66 @@
 }
 
 .kw-table {
-	--kw-cols: 2.5rem minmax(0, 1fr) 7rem 8.5rem 4.5rem 4.75rem;
-	--kw-gutter: 2.5rem;
+	--kw-cols: 2.75rem minmax(0, 1fr) 7rem 8.5rem 6.5rem 5rem;
+	--kw-gutter: 2.75rem;
 	display: grid;
-	margin-left: calc(var(--kw-gutter) * -1);
 	margin-bottom: var(--space-9);
+	border-radius: var(--radius-card);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-card);
+	overflow: clip;
+}
+
+.kw-row:last-child::after {
+	display: none;
+}
+
+/* AI gap: the number with a small bar, so the strong gaps stand out at a glance. */
+.gap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-2);
+}
+
+.gap > :last-child {
+	min-width: 3ch;
+	text-align: end;
+}
+
+.gap-track {
+	width: 2.5rem;
+	height: 4px;
+	border-radius: var(--radius-capsule);
+	background: var(--color-fill-2);
+	overflow: hidden;
+}
+
+.gap-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--color-primary);
+	transform-origin: left;
+}
+
+.kw-action[data-kind="approve"] {
+	color: var(--color-success);
+}
+
+.kw-action[data-kind="reject"] {
+	color: var(--color-danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.kw-action[data-kind="approve"]:hover {
+		background: var(--color-success-tint);
+		color: var(--color-success);
+	}
+	.kw-action[data-kind="reject"]:hover {
+		background: var(--color-danger-tint);
+		color: var(--color-danger);
+	}
 }
 
 /* Hairlines start at the question, so the checkbox column reads as margin. */
@@ -88,16 +199,21 @@
 
 .kw-head {
 	min-height: 2.5rem;
-	font-size: var(--text-secondary);
-	line-height: var(--leading-secondary);
-	font-weight: var(--weight-medium);
+	font-size: var(--text-caption);
+	line-height: var(--leading-caption);
+	font-weight: var(--weight-semibold);
 	color: var(--color-text-tertiary);
+}
+
+.kw-head::after {
+	left: 0;
+	background: var(--color-hairline-strong);
 }
 
 .kw-check {
 	display: grid;
 	place-items: center start;
-	padding-left: var(--space-2);
+	padding-left: var(--space-4);
 }
 
 .kw-check .checkbox {
@@ -133,11 +249,10 @@
 	background: var(--color-row-checked);
 }
 
-/* Keyboard cursor and the open row: soft fill plus a 2 px ink bar inset on the left. */
+/* Keyboard cursor and the open row: a system-blue tint. */
 .kw-row[data-cursor],
 .kw-row[data-open] {
 	background: var(--color-row-selected);
-	box-shadow: inset 2px 0 0 var(--color-ink);
 }
 
 .kw-question {
@@ -166,7 +281,6 @@
 /* The row carries the focus indicator for its question button. */
 .kw-row:has(.kw-open:focus-visible) {
 	background: var(--color-row-selected);
-	box-shadow: inset 2px 0 0 var(--color-ink);
 }
 
 .kw-meta {
@@ -250,7 +364,14 @@
 /* Narrow: template and intent fold under the question. */
 @media (max-width: 60rem) {
 	.kw-table {
-		--kw-cols: 2.25rem minmax(0, 1fr) 3rem 5.25rem;
+		--kw-cols: 2.5rem minmax(0, 1fr) 3rem 5.25rem;
+		--kw-gutter: 2.5rem;
+	}
+	.gap-track {
+		display: none;
+	}
+	.kw-check {
+		padding-left: var(--space-3);
 	}
 	.kw-col-template,
 	.kw-col-intent {
@@ -263,7 +384,8 @@
 
 @media (max-width: 30rem) {
 	.kw-table {
-		--kw-cols: 2rem minmax(0, 1fr) 2.75rem 5rem;
+		--kw-cols: 2.5rem minmax(0, 1fr) 2.75rem 5rem;
+		--kw-gutter: 2.5rem;
 	}
 	.kw-head .kw-col-gap {
 		white-space: nowrap;
@@ -295,9 +417,11 @@
 	display: flex;
 	align-items: center;
 	gap: var(--space-1);
-	padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-	border-radius: var(--radius-surface);
-	background: var(--color-ink);
+	padding: 6px 6px 6px var(--space-5);
+	border-radius: var(--radius-capsule);
+	background: var(--color-hud);
+	-webkit-backdrop-filter: var(--blur-material);
+	backdrop-filter: var(--blur-material);
 	color: var(--color-text-on-ink);
 	box-shadow: var(--shadow-floating);
 	translate: -50% 0;
@@ -319,8 +443,8 @@
 
 .bulkbar-btn {
 	height: 2.25rem;
-	padding: 0 var(--space-3);
-	border-radius: var(--radius-control);
+	padding: 0 var(--space-4);
+	border-radius: var(--radius-capsule);
 	font-weight: var(--weight-medium);
 	white-space: nowrap;
 	transition: background-color var(--duration-press) ease, scale var(--duration-press) var(--ease-out);
@@ -331,8 +455,9 @@
 }
 
 .bulkbar-primary {
-	background: var(--color-canvas);
-	color: var(--color-ink);
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	font-weight: var(--weight-semibold);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -340,7 +465,7 @@
 		background: var(--color-on-ink-hover);
 	}
 	.bulkbar-primary:hover {
-		background: var(--color-fill-hover);
+		background: var(--color-primary-hover);
 	}
 }
 
@@ -594,18 +719,25 @@
 /* ---------- overview */
 
 .segment-dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 999px;
+	width: 7px;
+	height: 7px;
+	border-radius: var(--radius-capsule);
 	background: var(--color-neutral-status);
 }
 
 .segment[data-pressed] .segment-dot {
-	background: var(--color-success);
+	background: var(--color-success-glyph);
+}
+
+.overview-id {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	min-width: 0;
 }
 
 .overview-notice {
-	margin-bottom: var(--space-6);
+	margin-bottom: var(--space-5);
 }
 
 .notice-head {
@@ -615,14 +747,15 @@
 	gap: var(--space-3);
 }
 
+/* The next step: the screen's one job, as the first card. */
 .next {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-5);
-	padding: var(--space-5) 0 var(--space-6);
-	border-bottom: var(--hairline) solid var(--color-hairline);
 	min-height: 7.5rem;
+	margin-bottom: var(--space-6);
+	padding: var(--space-5) var(--space-6);
 }
 
 .next-figure {
@@ -632,10 +765,23 @@
 	min-width: 0;
 }
 
+.next .figure {
+	font-size: 3.25rem;
+	font-weight: var(--weight-bold);
+	letter-spacing: -0.035em;
+}
+
 .next-label {
-	font-size: var(--text-heading);
-	line-height: var(--leading-heading);
+	font-size: var(--text-lead);
+	line-height: var(--leading-lead);
+	font-weight: var(--weight-medium);
 	color: var(--color-text-secondary);
+}
+
+.next .btn {
+	height: var(--control-height-large);
+	padding: 0 var(--space-5);
+	font-size: 0.9375rem;
 }
 
 .next-skeleton {
@@ -645,9 +791,14 @@
 
 .overview-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-	gap: var(--space-9);
-	padding-top: var(--space-6);
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+	gap: var(--space-5);
+	margin-bottom: var(--space-6);
+}
+
+.overview-grid > .block {
+	display: grid;
+	grid-template-rows: auto 1fr;
 }
 
 .block-title {
@@ -656,6 +807,21 @@
 	line-height: var(--leading-heading);
 	font-weight: var(--weight-semibold);
 	letter-spacing: var(--tracking-heading);
+}
+
+/* A group's title with a "see all" link on the right (Apple's section header). */
+.group-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-4);
+}
+
+.group-more {
+	margin-right: var(--space-1);
+	font-size: var(--text-body);
+	font-weight: var(--weight-medium);
+	text-decoration: none;
 }
 
 .block-empty,
@@ -672,7 +838,10 @@
 .spend {
 	display: grid;
 	gap: var(--space-3);
-	max-width: 18rem;
+}
+
+.spend .figure {
+	font-weight: var(--weight-bold);
 }
 
 .spend-of {
@@ -681,9 +850,13 @@
 	color: var(--color-text-secondary);
 }
 
+/* Runs: a grouped list. */
 .runs {
 	display: grid;
-	border-top: var(--hairline) solid var(--color-hairline);
+	padding-inline: var(--space-5) var(--space-4);
+	border-radius: var(--radius-card);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-card);
 }
 
 .run {
@@ -694,6 +867,10 @@
 	min-height: var(--row-height);
 	padding: var(--space-2) 0;
 	border-bottom: var(--hairline) solid var(--color-hairline);
+}
+
+.run:last-child {
+	border-bottom: 0;
 }
 
 .run-main {
@@ -723,7 +900,20 @@
 @media (max-width: 60rem) {
 	.overview-grid {
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-7);
+		gap: var(--space-6);
+	}
+}
+
+@media (max-width: 30rem) {
+	.overview-id .site-tile {
+		display: none;
+	}
+	.run {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.run-time {
+		grid-column: 2;
+		margin-top: -6px;
 	}
 }
 
@@ -959,10 +1149,6 @@
 
 /* Wide content area: checkboxes live in the page margin. Narrow: inside the column. */
 @media (max-width: 48rem) {
-	.kw-table {
-		--kw-gutter: 0px;
-		margin-left: 0;
-	}
 	.kw-shortcuts-btn {
 		display: none;
 	}
@@ -991,10 +1177,10 @@
 	display: grid;
 	gap: var(--space-2);
 	margin-bottom: var(--space-5);
-	padding: var(--space-3) var(--space-4);
-	border-radius: var(--radius-surface);
-	background: var(--color-fill-muted);
-	color: var(--color-text-secondary);
+	padding: var(--space-4) var(--space-5);
+	border-radius: var(--radius-card);
+	background: var(--color-warning-tint);
+	color: var(--color-text);
 }
 
 .blog-notice p {
@@ -1006,7 +1192,7 @@
 
 .blog-detail {
 	font-size: var(--text-secondary);
-	color: var(--color-text-tertiary);
+	color: var(--color-text-secondary);
 }
 
 .onboarding {
@@ -1019,30 +1205,65 @@
 	align-content: start;
 }
 
+/* Today: three figures side by side, split by hairlines (a summary, like Health's). */
 .today-lines {
 	display: grid;
-	max-width: 18rem;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	height: 100%;
 }
 
 .today-lines > div {
 	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--space-4);
-	min-height: 2rem;
+	flex-direction: column-reverse;
+	justify-content: flex-end;
+	gap: var(--space-1);
+	padding-inline: var(--space-5);
+	border-left: var(--hairline) solid var(--color-hairline);
+}
+
+.today-lines > div:first-child {
+	padding-left: 0;
+	border-left: 0;
 }
 
 .today-lines dt {
+	font-size: var(--text-secondary);
+	font-weight: var(--weight-medium);
 	color: var(--color-text-secondary);
 }
 
 .today-lines dd {
+	font-size: 2rem;
+	line-height: 1.15;
+	font-weight: var(--weight-bold);
+	letter-spacing: -0.03em;
 	color: var(--color-text);
 }
 
-.runs-more {
-	display: inline-block;
-	margin-top: var(--space-3);
-	font-size: var(--text-secondary);
-	color: var(--color-text-secondary);
+.today-lines dd a {
+	text-decoration: none;
+}
+
+@media (max-width: 30rem) {
+	.today-lines > div {
+		padding-inline: var(--space-3);
+	}
+	.today-lines dd {
+		font-size: 1.5rem;
+	}
+}
+
+
+
+/* ---------- sites: each row leads with the site's tile */
+
+.sites-main {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.sites-name {
+	display: grid;
+	min-width: 0;
 }
