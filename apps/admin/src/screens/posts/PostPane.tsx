@@ -56,7 +56,7 @@ export function PostPane({ site, postId }: { site: Site; postId: string }) {
 
 	return (
 		<article aria-label={post.title ?? "Untitled draft"}>
-			<header className="sticky top-0 z-10 border-b border-border bg-background/95 px-8 py-4 backdrop-blur-md">
+			<header className="sticky top-0 z-10 border-b border-border bg-card/95 px-8 py-4 backdrop-blur-md">
 				<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
 					<div className="min-w-0 max-w-[40rem]">
 						<h2 className="font-display text-title text-foreground">{post.title ?? "Untitled draft"}</h2>

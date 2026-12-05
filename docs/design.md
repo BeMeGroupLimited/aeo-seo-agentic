@@ -26,7 +26,11 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
   - Status colours are Apple's accessible variants, shown as a glyph or a small tinted chip, always with a word.
 - **Shape:** 8px controls, 12px surfaces (`surface` utility: white, 1px hairline, no shadow), 6px chips. Pills only for avatars and dots.
 - **Theme:** dark by default (owner's choice, 2026-12-06). Light and Match system are in the account menu.
-- **Card on card** (owner, 2026-12-06): three tones, page → outer card (`shell`, 18px corners, 6px padding) → inner card (`surface`, 12px). A section's header sits inside its outer card and its content on inner cards. The corners stay concentric (18 = 12 + 6). The split screens' detail pane is an outer card, and its sections are inner cards.
+- **Card on card** (owner, 2026-12-06, with a phone-app reference): three tones, page → outer card (`shell`, 20px corners) → inner card (`surface`, 14px).
+  - The outer card hugs its inner card with a thin 6px rim on the sides and bottom.
+  - Only the top is taller: a 40px label band (`ShellHeader`) with a quiet 13px label and an optional note or action on the right.
+  - The corners stay concentric (20 = 14 + 6).
+  - The split screens' detail pane follows the same pattern, with a label (Keyword, Post, Entry, Run, Change).
 - **Depth:** no shadows on cards; the tones carry depth. Shadows only on things that float: menus, popovers, sheets, toasts. Translucent material only on the sticky toolbar.
 - **Information:** never bare. Lists say what each item did or holds: run outcomes come from `src/lib/run-story.ts` ("Published 'X', all checks passed", "Found 31 questions, kept 25"). Pipeline stages name their front item, and times are exact ("Dec 4, 11:04 PM"). Routine indexing runs are hidden by default.
 - **Publishing switch:** "Go live" and "Pause" are labelled buttons beside a status label, never a segmented control. Arrow keys must not be able to put a client's site live.

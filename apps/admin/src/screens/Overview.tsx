@@ -13,7 +13,7 @@ import gsap from "gsap";
 import { useRef, useState, type ReactNode } from "react";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
 import { CopyLine } from "@/components/ui/copy-line";
-import { Group, Row } from "@/components/ui/group";
+import { Group, Row, ShellHeader } from "@/components/ui/group";
 import { Icon } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
@@ -330,7 +330,9 @@ function NextStep({ site }: { site: Site }) {
 	if (!counts || posts.isPending)
 		return (
 			<section aria-label="Up next" aria-busy="true" className="shell">
-				<div className="skeleton mx-4 mb-2.5 mt-2 h-3.5 w-16" />
+				<div className="flex h-10 items-center px-4">
+					<div className="skeleton h-3.5 w-16" />
+				</div>
 				<div className="surface px-4 py-5">
 					<div className="skeleton h-8 w-56" />
 					<div className="skeleton mt-3 h-3.5 w-72" />
@@ -397,9 +399,7 @@ function NextStep({ site }: { site: Site }) {
 	}
 	return (
 		<section aria-labelledby="next-title" className="shell">
-			<h2 id="next-title" className="px-4 pb-2 pt-1.5 text-callout font-semibold text-foreground">
-				Up next
-			</h2>
+			<ShellHeader title="Up next" titleId="next-title" />
 			<div className="surface flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center">
 			<Tile icon={icon} tint={tint} size="lg" className="max-sm:hidden" />
 			<div className="min-w-0 flex-1">
@@ -468,16 +468,7 @@ function Pipeline({ site }: { site: Site }) {
 	const d = digest.data?.digest;
 	return (
 		<section aria-labelledby="pipeline-title" className="shell">
-			<div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
-				<h2 id="pipeline-title" className="text-callout font-semibold text-foreground">
-					Pipeline
-				</h2>
-				{d ? (
-					<span className="truncate text-footnote text-muted-foreground">
-						Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent
-					</span>
-				) : null}
-			</div>
+			<ShellHeader title="Pipeline" titleId="pipeline-title" action={d ? <span className="truncate">Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent</span> : undefined} />
 			{/* Phones swipe the stages sideways; wider screens show all five. */}
 			<ol className="flex snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible">
 				{stages.map((st) => (
@@ -655,12 +646,7 @@ function Spend({ site }: { site: Site }) {
 	const top = Math.max(0.0001, ...jobs.map((j) => j.costUsd));
 	return (
 		<section aria-labelledby="spend-title" className="shell flex flex-col">
-			<div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
-				<h2 id="spend-title" className="text-callout font-semibold text-foreground">
-					{title}
-				</h2>
-				{pace !== null && q.data ? <span className="text-footnote text-muted-foreground">On pace for {moneyWhole(pace)}</span> : null}
-			</div>
+			<ShellHeader title={title} titleId="spend-title" action={pace !== null && q.data ? <span>On pace for {moneyWhole(pace)}</span> : undefined} />
 			{q.isPending ? (
 				<div className="surface flex flex-1 items-center gap-4 p-4" aria-busy="true">
 					<div className="skeleton size-16 rounded-full" />
@@ -756,7 +742,8 @@ function RecentRuns({ site }: { site: Site }) {
 	// Embedding runs are housekeeping; Activity lists them, Overview doesn't.
 	const q = useQuery({
 		queryKey: keys.runs(site.id),
-		queryFn: () => api.runs(site.id, 20),
+		// Indexing runs come in bursts, so fetch enough to still find six that matter.
+		queryFn: () => api.runs(site.id, 50),
 		staleTime: 2_000,
 		refetchInterval: (query) => runsRefetchInterval(query.state.data?.runs),
 		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),

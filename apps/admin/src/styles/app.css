@@ -194,9 +194,9 @@
 	--text-figure--font-weight: 600;
 
 	--radius-field: 8px;
-	--radius-group: 12px;
-	/* An outer card is its inner card's radius plus its 6px padding, so the corners stay concentric. */
-	--radius-shell: 18px;
+	--radius-group: 14px;
+	/* An outer card is its inner card's radius plus its 6px rim, so the corners stay concentric. */
+	--radius-shell: 20px;
 	--radius-popover: 10px;
 	--radius-sheet: 16px;
 	--radius-tile: 6px;
@@ -291,11 +291,12 @@
 	border: 1px solid var(--border);
 	border-radius: var(--radius-group);
 }
+/* A thin 6px rim on the sides and bottom; the top is the section's label band (ShellHeader). */
 @utility shell {
 	background: var(--shell);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-shell);
-	padding: 6px;
+	padding: 0 6px 6px;
 }
 
 @utility skeleton {

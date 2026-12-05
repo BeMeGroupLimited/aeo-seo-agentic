@@ -200,6 +200,7 @@ function PostsScreen({ site }: { site: Site }) {
 		<Page title="Posts" flush actions={<ShortcutsButton onClick={() => setShortcutsOpen(true)} />}>
 			<SplitView
 				listLabel={TAB_LABEL[tab]}
+				detailLabel="Post"
 				list={listColumn}
 				detail={shown ? <PostPane key={shown.id} site={site} postId={shown.id} /> : <SplitPlaceholder>{q.isPending ? null : "Choose a post to see it here."}</SplitPlaceholder>}
 			/>

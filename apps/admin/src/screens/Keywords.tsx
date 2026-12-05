@@ -429,6 +429,7 @@ function KeywordsScreen({ site }: { site: Site }) {
 		>
 			<SplitView
 				listLabel={tabDef.label}
+				detailLabel="Keyword"
 				list={listColumn}
 				detail={
 					shown ? (

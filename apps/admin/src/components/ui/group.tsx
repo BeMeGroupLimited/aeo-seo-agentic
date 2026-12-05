@@ -1,14 +1,33 @@
 /**
  * A section, card on card: an outer card (shell) holds the section's header and, inside it,
- * the content on an inner card (surface). Rows on the inner card are divided by hairlines
- * that start where the text does. Header text and inner-card content share one edge, 16px
- * in from the inner card (22px from the shell).
+ * the content on an inner card (surface). The rim is 6px on the sides and bottom; the top is a
+ * 40px label band. Header text and inner-card content share one edge (16px into the inner
+ * card). Rows are divided by hairlines that start where the text does.
  */
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon.tsx";
+
+/**
+ * The label band at the top of an outer card: a quiet 13px label, and an optional action or
+ * note on the trailing side. 40px tall, the only side of the outer card with more than its rim.
+ */
+export function ShellHeader({ title, titleId, action }: { title?: ReactNode; titleId?: string; action?: ReactNode }) {
+	return (
+		<div className="flex h-10 items-center justify-between gap-3 px-4">
+			{title ? (
+				<h2 id={titleId} className="truncate text-callout font-medium text-muted-foreground">
+					{title}
+				</h2>
+			) : (
+				<span />
+			)}
+			{action ? <div className="flex min-w-0 shrink-0 items-center text-footnote text-muted-foreground">{action}</div> : null}
+		</div>
+	);
+}
 
 export function Group({
 	title,
@@ -29,19 +48,8 @@ export function Group({
 	bodyClassName?: string;
 }) {
 	return (
-		<section className={cn("shell min-w-0", className)} aria-labelledby={title && titleId ? titleId : undefined}>
-			{title || action ? (
-				<div className="flex min-h-9 items-baseline justify-between gap-3 px-4 pb-2 pt-1.5">
-					{title ? (
-						<h2 id={titleId} className="text-callout font-semibold text-foreground">
-							{title}
-						</h2>
-					) : (
-						<span />
-					)}
-					{action}
-				</div>
-			) : null}
+		<section className={cn("shell min-w-0", !(title || action) && "pt-1.5", className)} aria-labelledby={title && titleId ? titleId : undefined}>
+			{title || action ? <ShellHeader title={title} titleId={titleId} action={action} /> : null}
 			<div className={cn("surface overflow-hidden", bodyClassName)}>{children}</div>
 			{footer ? <div className="px-4 pb-1 pt-2 text-footnote text-muted-foreground">{footer}</div> : null}
 		</section>

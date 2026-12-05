@@ -306,6 +306,7 @@ function Runs({ site, job, status, controls, onStatus, onClear }: { site: Site; 
 	return (
 		<SplitView
 			listLabel="Runs"
+			detailLabel="Run"
 			list={
 				<>
 					{controls}
@@ -585,6 +586,7 @@ function Audit({ site, controls }: { site: Site; controls: ReactNode }) {
 	return (
 		<SplitView
 			listLabel="Audit log"
+			detailLabel="Change"
 			list={
 				<>
 					{controls}

@@ -224,6 +224,7 @@ function KnowledgeScreen({ site }: { site: Site }) {
 		>
 			<SplitView
 				listLabel="Knowledge list"
+				detailLabel="Entry"
 				list={listColumn}
 				detail={
 					selected ? (
