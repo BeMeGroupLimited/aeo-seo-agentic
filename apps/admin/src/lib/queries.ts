@@ -1,7 +1,7 @@
 /** TanStack Query hooks over the engine API. Keys are scoped by site. */
 import type { Keyword, KeywordListResponse, KeywordStatus, Site } from "@aeo/contracts";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { useParams } from "@tanstack/react-router";
 import { api } from "./api.ts";
 
 export const keys = {
@@ -33,7 +33,7 @@ export const useSites = () => useQuery({ queryKey: keys.sites, queryFn: api.site
 
 /** The site named by the `:slug` route param (sites are few; the list is cached). */
 export function useCurrentSite(): { site: Site | undefined; sites: Site[]; isPending: boolean; error: Error | null } {
-	const { slug } = useParams();
+	const { slug } = useParams({ strict: false }) as { slug?: string };
 	const q = useSites();
 	const sites = q.data?.sites ?? [];
 	return { site: sites.find((s) => s.slug === slug), sites, isPending: q.isPending, error: q.error };

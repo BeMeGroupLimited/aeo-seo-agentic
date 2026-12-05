@@ -1,0 +1,104 @@
+/**
+ * Grouped lists: related rows on one hairline-edged surface, divided by hairlines that
+ * start at the text, not the edge. Header and footer sit outside the surface.
+ */
+import { Link, type LinkProps } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { cn } from "@/lib/utils";
+import { Icon } from "./icon.tsx";
+
+export function Group({
+	title,
+	titleId,
+	action,
+	footer,
+	children,
+	className,
+	bodyClassName,
+}: {
+	title?: ReactNode;
+	titleId?: string;
+	/** A small control beside the header, e.g. "All activity". */
+	action?: ReactNode;
+	footer?: ReactNode;
+	children: ReactNode;
+	className?: string;
+	bodyClassName?: string;
+}) {
+	return (
+		<section className={cn("min-w-0", className)} aria-labelledby={title && titleId ? titleId : undefined}>
+			{title || action ? (
+				<div className="mb-2 flex min-h-6 items-end justify-between gap-3 px-0.5">
+					{title ? (
+						<h2 id={titleId} className="text-callout font-semibold text-foreground">
+							{title}
+						</h2>
+					) : (
+						<span />
+					)}
+					{action}
+				</div>
+			) : null}
+			<div className={cn("surface overflow-hidden", bodyClassName)}>{children}</div>
+			{footer ? <div className="mt-2 px-0.5 text-footnote text-muted-foreground">{footer}</div> : null}
+		</section>
+	);
+}
+
+const rowBase =
+	"relative flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-start before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-separator first:before:hidden pointer-coarse:min-h-12";
+const inset = "before:start-[var(--row-inset,0.875rem)]";
+
+/** A static row. `leading` is usually a Tile; it moves the hairline to the text edge. */
+export function Row({ leading, title, detail, trailing, className, children }: { leading?: ReactNode; title?: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string; children?: ReactNode }) {
+	return (
+		<div className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, className)}>
+			{leading}
+			{children ?? <RowText title={title} detail={detail} />}
+			{trailing ? <div className="ms-auto flex shrink-0 items-center gap-2 text-muted-foreground">{trailing}</div> : null}
+		</div>
+	);
+}
+
+export function RowText({ title, detail }: { title: ReactNode; detail?: ReactNode }) {
+	return (
+		<div className="min-w-0 flex-1">
+			<div className="truncate text-body text-foreground">{title}</div>
+			{detail ? <div className="truncate text-callout text-muted-foreground">{detail}</div> : null}
+		</div>
+	);
+}
+
+/** A row that navigates: highlights on press and ends in a chevron, like a Settings row. */
+export function RowLink({ leading, title, detail, trailing, className, ...link }: LinkProps & { leading?: ReactNode; title: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string }) {
+	return (
+		<Link {...link} className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover focus-visible:outline-none active:bg-fill", className)}>
+			{leading}
+			<RowText title={title} detail={detail} />
+			<div className="ms-auto flex shrink-0 items-center gap-1.5 text-muted-foreground">
+				{trailing}
+				<Icon icon={ArrowRight01Icon} size={14} strokeWidth={2} className="text-muted-foreground/60 rtl:-scale-x-100" />
+			</div>
+		</Link>
+	);
+}
+
+/** A row that acts (button). Same look as RowLink without the chevron. */
+export function RowButton({ leading, title, detail, trailing, className, onClick, disabled, tone }: { leading?: ReactNode; title: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string; onClick: () => void; disabled?: boolean; tone?: "link" | "danger" }) {
+	return (
+		<button
+			type="button"
+			onClick={onClick}
+			disabled={disabled}
+			className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover active:bg-fill disabled:opacity-40", tone === "link" && "[&_.row-title]:text-link", tone === "danger" && "[&_.row-title]:text-danger", className)}
+		>
+			{leading}
+			<div className="min-w-0 flex-1">
+				<div className="row-title truncate text-body text-foreground">{title}</div>
+				{detail ? <div className="truncate text-callout text-muted-foreground">{detail}</div> : null}
+			</div>
+			{trailing ? <div className="ms-auto flex shrink-0 items-center gap-2 text-muted-foreground">{trailing}</div> : null}
+		</button>
+	);
+}
