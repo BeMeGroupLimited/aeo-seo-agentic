@@ -2,23 +2,24 @@
  * Knowledge: what the engine knows about the site and where each piece came from. Its one
  * job is to trust or fix that knowledge.
  *
- * - The sources sit in a compact list beside the knowledge, in trust order (notes, code,
- *   website, agent), like the mailbox list in Mail: each shows its count, and pressing one
- *   filters the list. The order itself teaches the trust ranking.
+ * - The inbox layout of the owner's references: a list column (search, the sources as pills
+ *   in trust order, then the chunks) and, on desktop, the selected chunk in full beside it,
+ *   with its source, dates and evidence state. j/k or the arrow keys move the selection.
  * - Every row wears its source's small tinted glyph, so origin reads before the text does.
  * - "Add note" is the one filled button: a note outranks everything the engine reads.
- * - Notes are edited in a sheet that keeps the list in view; deleting acts at once with Undo.
+ * - Notes are edited in a sheet; deleting acts at once with Undo. On phones the list stands
+ *   alone and a row expands in place, with the note actions in its menu.
  */
 import type { BrandPack, KnowledgeChunk, KnowledgeStatusResponse, Run, Site } from "@aeo/contracts";
 import { Add01Icon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Delete02Icon, Globe02Icon, MoreHorizontalIcon, PencilEdit02Icon, Search01Icon, CodeIcon, Settings02Icon, StickyNote01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData, useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
-import { Group, RowLink } from "@/components/ui/group";
 import { Icon } from "@/components/ui/icon";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
+import { SplitPlaceholder, SplitView } from "@/components/ui/split";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/states";
 import { Status } from "@/components/ui/status";
 import { Tile } from "@/components/ui/tile";
@@ -27,6 +28,7 @@ import { api, ApiRequestError } from "@/lib/api";
 import { ago, fullDate, jobLabel, plural } from "@/lib/format";
 import { keys, useBrandPack, useCurrentSite, useKnowledgeStatus } from "@/lib/queries";
 import { useDocumentTitle } from "@/lib/title";
+import { DESKTOP, useMedia } from "@/lib/use-media";
 import { deferWithUndo, runLastUndo } from "@/lib/undo";
 import { cn } from "@/lib/utils";
 import { runErrorText } from "@/lib/words";
@@ -131,12 +133,86 @@ function KnowledgeScreen({ site }: { site: Site }) {
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
 
+	// Desktop: one chunk is always selected and shown in the detail pane.
+	const desktop = useMedia(DESKTOP);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const selected = chunks.find((c) => c.id === selectedId) ?? (desktop ? chunks[0] : undefined);
+	const listRef = useRef<HTMLUListElement>(null);
+	useEffect(() => {
+		if (!desktop) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
+			if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [role='dialog'], [role='menu']")) return;
+			const step = e.key === "j" || e.key === "ArrowDown" ? 1 : e.key === "k" || e.key === "ArrowUp" ? -1 : 0;
+			if (!step || chunks.length === 0) return;
+			e.preventDefault();
+			const at = Math.max(0, chunks.findIndex((c) => c.id === selected?.id));
+			const next = chunks[Math.min(chunks.length - 1, Math.max(0, at + step))];
+			if (!next) return;
+			setSelectedId(next.id);
+			listRef.current?.querySelector<HTMLElement>(`[data-chunk="${next.id}"]`)?.scrollIntoView({ block: "nearest" });
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [desktop, chunks, selected?.id]);
+
+	const countLine =
+		list.isPending || total === undefined
+			? null
+			: q
+				? `${total} ${plural(total, "match", "matches")} for “${q}”${filter === "all" ? "" : ` in ${SOURCE_META[filter].label}`}`
+				: `${total} in ${filter === "all" ? "all sources" : SOURCE_META[filter].label}`;
+
+	const listColumn = (
+		<>
+			<div className="space-y-2.5 border-b border-border bg-background px-5 pb-2.5 pt-3.5 lg:sticky lg:top-[var(--toolbar-h)] lg:z-10">
+				<BrandPackRow site={site} pack={pack.data?.brandPack ?? null} loading={pack.isPending} />
+				<SearchField value={search} onChange={setSearch} />
+				<SourceList status={status.data} statusError={Boolean(status.error)} filter={filter} onFilter={(f) => setSearchParams({ source: f })} />
+				<p className="text-footnote text-muted-foreground tabular" aria-live="polite">
+					{countLine ?? " "}
+				</p>
+			</div>
+			<div className={cn("transition-opacity duration-150", list.isPlaceholderData && "opacity-60")}>
+				{list.isPending ? (
+					<SkeletonRows count={8} label="Loading knowledge" />
+				) : list.error ? (
+					<ErrorState what="knowledge" onRetry={() => list.refetch()} retrying={list.isFetching} />
+				) : chunks.length === 0 ? (
+					<EmptyList q={q} filter={filter} site={site} onClear={() => setSearch("")} onAddNote={() => setNote({ chunk: null })} />
+				) : (
+					<ul ref={listRef} aria-label="Knowledge" aria-busy={list.isFetching || undefined} className="p-2">
+						{chunks.map((c) => (
+							<ChunkRow
+								key={c.id}
+								c={c}
+								q={q}
+								site={site}
+								mode={desktop ? "select" : "expand"}
+								selected={desktop && selected?.id === c.id}
+								onSelect={() => setSelectedId(c.id)}
+								onEdit={() => setNote({ chunk: c })}
+								onDelete={() => remove(c)}
+							/>
+						))}
+					</ul>
+				)}
+				{list.hasNextPage && chunks.length > 0 ? (
+					<div className="flex justify-center px-4 pb-6 pt-2">
+						<Button size="sm" onClick={() => list.fetchNextPage()} busy={list.isFetchingNextPage}>
+							{list.isFetchingNextPage ? "Loading" : `Show ${Math.min(PAGE, (total ?? 0) - chunks.length)} more`}
+						</Button>
+					</div>
+				) : null}
+			</div>
+		</>
+	);
 
 	return (
 		<Page
 			title="Knowledge"
-			subtitle={<span className="max-sm:hidden">What the engine knows about {site.profile.name}, and where each piece came from.</span>}
-			width="wide"
+			subtitle={<span className="max-xl:hidden">Trust or fix what the engine knows.</span>}
+			flush
 			actions={
 				<>
 					<ReadAgainMenu site={site} status={status.data} />
@@ -146,48 +222,17 @@ function KnowledgeScreen({ site }: { site: Site }) {
 				</>
 			}
 		>
-			<div className="grid gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
-				<aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-					<BrandPackRow site={site} pack={pack.data?.brandPack ?? null} loading={pack.isPending} />
-					<SourceList status={status.data} statusError={Boolean(status.error)} filter={filter} onFilter={(f) => setSearchParams({ source: f })} />
-				</aside>
-
-				<div className="min-w-0">
-					<div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-						<SearchField value={search} onChange={setSearch} />
-						<p className="text-footnote text-muted-foreground tabular" aria-live="polite">
-							{list.isPending || total === undefined
-								? null
-								: q
-									? `${total} ${plural(total, "match", "matches")} for “${q}”${filter === "all" ? "" : ` in ${SOURCE_META[filter].label}`}`
-									: `${total} in ${filter === "all" ? "all sources" : SOURCE_META[filter].label}`}
-						</p>
-					</div>
-
-					<Group bodyClassName={cn("transition-opacity duration-150", list.isPlaceholderData && "opacity-60")}>
-						{list.isPending ? (
-							<SkeletonRows count={6} label="Loading knowledge" />
-						) : list.error ? (
-							<ErrorState what="knowledge" onRetry={() => list.refetch()} retrying={list.isFetching} />
-						) : chunks.length === 0 ? (
-							<EmptyList q={q} filter={filter} site={site} onClear={() => setSearch("")} onAddNote={() => setNote({ chunk: null })} />
-						) : (
-							<ul aria-label="Knowledge" aria-busy={list.isFetching || undefined}>
-								{chunks.map((c) => (
-									<ChunkRow key={c.id} c={c} q={q} site={site} onEdit={() => setNote({ chunk: c })} onDelete={() => remove(c)} />
-								))}
-							</ul>
-						)}
-					</Group>
-					{list.hasNextPage && chunks.length > 0 ? (
-						<div className="mt-4 flex justify-center">
-							<Button size="sm" onClick={() => list.fetchNextPage()} busy={list.isFetchingNextPage}>
-								{list.isFetchingNextPage ? "Loading" : `Show ${Math.min(PAGE, (total ?? 0) - chunks.length)} more`}
-							</Button>
-						</div>
-					) : null}
-				</div>
-			</div>
+			<SplitView
+				listLabel="Knowledge list"
+				list={listColumn}
+				detail={
+					selected ? (
+						<ChunkDetail key={selected.id} c={selected} q={q} site={site} status={status.data} onEdit={() => setNote({ chunk: selected })} onDelete={() => remove(selected)} />
+					) : (
+						<SplitPlaceholder>{list.isPending ? "Loading knowledge…" : list.error ? "Knowledge didn't load." : "Nothing to show here yet."}</SplitPlaceholder>
+					)
+				}
+			/>
 
 			<NoteSheet
 				site={site}
@@ -197,6 +242,7 @@ function KnowledgeScreen({ site }: { site: Site }) {
 					qc.setQueriesData<InfiniteData<{ chunks: KnowledgeChunk[]; total: number }>>({ queryKey: [...keys.knowledge(site.id), "chunks"] }, (d) =>
 						d && !created ? { ...d, pages: d.pages.map((p) => ({ ...p, chunks: p.chunks.map((x) => (x.id === chunk.id ? chunk : x)) })) } : d,
 					);
+					if (created) setSelectedId(chunk.id);
 					refreshAll();
 				}}
 			/>
@@ -212,7 +258,7 @@ function BrandPackRow({ site, pack, loading }: { site: Site; pack: BrandPack | n
 		<Link
 			to="/sites/$slug/knowledge/brand-pack"
 			params={{ slug: site.slug }}
-			className="mb-5 flex items-center gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2 shadow-control outline-none transition-colors hover:bg-fill"
+			className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-2.5 py-1.5 shadow-control outline-none transition-colors hover:bg-fill"
 		>
 			<Tile icon={StickyNote01Icon} tint="orange" />
 			<span className="min-w-0 flex-1">
@@ -246,8 +292,7 @@ function SourceList({ status, statusError, filter, onFilter }: { status: Knowled
 	};
 	return (
 		<div>
-			<p className="mb-1 px-2 text-footnote font-medium text-muted-foreground max-lg:sr-only">Sources</p>
-			<div role="group" aria-label="Filter by source" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] max-lg:-mx-5 max-lg:px-5 lg:flex-col lg:gap-px">
+			<div role="group" aria-label="Filter by source" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:gap-y-1 lg:overflow-visible lg:px-0">
 				{FILTERS.map((f) => {
 					const m = SOURCE_META[f];
 					const n = f === "all" ? all : counts?.[f];
@@ -262,35 +307,27 @@ function SourceList({ status, statusError, filter, onFilter }: { status: Knowled
 							title={line.title ?? line.text}
 							onClick={() => onFilter(f)}
 							className={cn(
-								"flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-start text-callout outline-none transition-colors duration-100 pointer-coarse:h-10",
-								on ? "bg-fill-hover font-medium text-foreground" : "text-foreground hover:bg-fill max-lg:border max-lg:border-border",
-								"max-lg:pe-2.5",
+								"flex h-7 shrink-0 items-center gap-1.5 rounded-lg ps-1.5 pe-2 text-callout outline-none transition-colors duration-100 pointer-coarse:h-9",
+								on ? "bg-fill-hover font-medium text-foreground" : "text-muted-foreground hover:bg-fill hover:text-foreground",
 							)}
 						>
-							<Tile icon={m.icon} tint={m.tint} className="size-5 rounded-[5px] [&_svg]:size-3" />
-							<span className="min-w-0 flex-1 truncate">{m.label}</span>
+							<Tile icon={m.icon} tint={m.tint} className="size-[18px] rounded-[5px] [&_svg]:size-[11px]" />
+							{m.label}
 							<span className="tabular text-footnote font-normal text-muted-foreground">{n ?? (statusError ? "–" : "")}</span>
 						</button>
 					);
 				})}
 			</div>
-			<dl className="mt-4 space-y-1.5 px-2 text-footnote max-lg:hidden">
-				{(["code", "crawl"] as const).map((f) => (
-					<div key={f} className="flex justify-between gap-2">
-						<dt className="text-muted-foreground">{SOURCE_META[f].label}</dt>
-						<dd className={cn("truncate text-end", lines[f].tone === "danger" ? "text-danger" : "text-muted-foreground")} title={lines[f].title}>
-							{lines[f].text}
-						</dd>
-					</div>
+			<p className="mt-1.5 truncate text-footnote text-muted-foreground">
+				{(["crawl", "code"] as const).map((f, i) => (
+					<span key={f} className={lines[f].tone === "danger" ? "text-danger" : undefined} title={lines[f].title}>
+						{i > 0 ? " · " : ""}
+						{SOURCE_META[f].label}: {lines[f].text.charAt(0).toLowerCase() + lines[f].text.slice(1)}
+					</span>
 				))}
-				{status?.pendingEmbeddings ? (
-					<div className="flex justify-between gap-2">
-						<dt className="text-muted-foreground">Indexing</dt>
-						<dd className="text-muted-foreground tabular">{status.pendingEmbeddings}</dd>
-					</div>
-				) : null}
-			</dl>
-			{statusError ? <p className="mt-2 px-2 text-footnote text-danger">Couldn't load the source counts. The list still works.</p> : null}
+				{status?.pendingEmbeddings ? ` · ${status.pendingEmbeddings} indexing` : null}
+			</p>
+			{statusError ? <p className="mt-1 text-footnote text-danger">Couldn't load the source counts. The list still works.</p> : null}
 		</div>
 	);
 }
@@ -340,7 +377,7 @@ function ReadAgainMenu({ site, status }: { site: Site; status: KnowledgeStatusRe
 function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
 	const id = useId();
 	return (
-		<div className="relative w-full max-w-sm flex-1">
+		<div className="relative w-full">
 			<label htmlFor={id} className="sr-only">
 				Search knowledge
 			</label>
@@ -406,7 +443,7 @@ function Highlight({ text, q }: { text: string; q: string }): ReactNode {
 	return parts;
 }
 
-function ChunkRow({ c, q, site, onEdit, onDelete }: { c: KnowledgeChunk; q: string; site: Site; onEdit: () => void; onDelete: () => void }) {
+function ChunkRow({ c, q, site, mode, selected, onSelect, onEdit, onDelete }: { c: KnowledgeChunk; q: string; site: Site; mode: "select" | "expand"; selected: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {
 	const [open, setOpen] = useState(false);
 	const ref = refOf(c);
 	const date = c.fetchedAt ?? c.updatedAt;
@@ -414,49 +451,57 @@ function ChunkRow({ c, q, site, onEdit, onDelete }: { c: KnowledgeChunk; q: stri
 	const title = c.source === "human" && typeof c.meta.title === "string" ? c.meta.title : null;
 	const isNote = c.source === "human" && c.sourceRef === "note";
 	const bodyId = useId();
+	const expanded = mode === "expand" && open;
+	const press = mode === "select" ? { "aria-current": selected ? ("true" as const) : undefined, onClick: onSelect } : { "aria-expanded": open, "aria-controls": bodyId, onClick: () => setOpen((o) => !o) };
 	return (
-		<li className="relative flex gap-3 px-3.5 py-2.5 transition-colors duration-100 hover:bg-card-hover before:pointer-events-none before:absolute before:end-0 before:start-[2.875rem] before:top-0 before:h-px before:bg-separator first:before:hidden">
-			<span className="pt-px" title={m.label}>
-				<Tile icon={m.icon} tint={m.tint} className="size-5 rounded-[5px] [&_svg]:size-3" />
-				<span className="sr-only">{m.label}</span>
-			</span>
-			<div className="min-w-0 flex-1">
-				<button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)} className="block w-full rounded-[8px] text-start outline-none focus-visible:outline-2 focus-visible:outline-offset-4">
-					{title ? <span className="block text-body font-medium text-foreground">{title}</span> : null}
-					<span id={bodyId} className={cn("block max-w-[80ch] whitespace-pre-line break-words text-body text-foreground", !open && "line-clamp-2")}>
+		<li data-chunk={c.id} className="relative">
+			<button
+				type="button"
+				{...press}
+				className={cn(
+					"flex w-full gap-3 rounded-lg px-3 py-2 text-start outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:-outline-offset-2 pointer-coarse:py-2.5",
+					selected ? "bg-selection" : "hover:bg-fill",
+					isNote && mode === "expand" && "pe-11",
+				)}
+			>
+				<span className="pt-0.5" title={m.label}>
+					<Tile icon={m.icon} tint={m.tint} />
+					<span className="sr-only">{m.label}</span>
+				</span>
+				<span className="min-w-0 flex-1">
+					{title ? <span className="block truncate text-body font-medium text-foreground">{title}</span> : null}
+					<span id={bodyId} className={cn("block whitespace-pre-line break-words text-callout leading-snug text-foreground", !expanded && "line-clamp-2")}>
 						<Highlight text={c.text} q={q} />
 					</span>
-				</button>
-				<div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-footnote text-muted-foreground">
-					<span>{m.label}</span>
-					{ref ? (
-						<>
-							<span aria-hidden="true">·</span>
-							{ref.href ? (
-								<a href={ref.href} target="_blank" rel="noreferrer noopener" title={c.sourceRef ?? undefined} className="min-w-0 max-w-[28rem] truncate text-link hover:underline">
-									{ref.text}
-								</a>
-							) : ref.pack ? (
-								<Link to="/sites/$slug/knowledge/brand-pack" params={{ slug: site.slug }} className="text-link hover:underline">
-									{ref.text}
-								</Link>
-							) : (
-								<span className={cn("min-w-0 max-w-[28rem] truncate", ref.mono && "font-mono text-caption")} title={c.sourceRef ?? undefined}>
-									{ref.text}
-								</span>
-							)}
-						</>
-					) : null}
-					<span aria-hidden="true">·</span>
-					<time className="tabular" dateTime={date} title={fullDate(date)}>
-						{ago(date)}
-					</time>
-					{!c.evidential ? <Status className="h-[1.125rem] px-1.5 text-caption">Not used as evidence</Status> : null}
-					{!c.embedded ? <span>Indexing</span> : null}
-				</div>
-			</div>
-			{isNote ? (
-				<div className="-me-1.5 -my-0.5 shrink-0">
+					<span className="mt-1 flex min-w-0 items-center gap-1.5 text-footnote text-muted-foreground">
+						<span className="shrink-0">{m.label}</span>
+						{ref ? (
+							<>
+								<span aria-hidden="true">·</span>
+								<span className={cn("min-w-0 truncate", ref.mono && "font-mono text-caption")}>{ref.text}</span>
+							</>
+						) : null}
+						<span aria-hidden="true">·</span>
+						<time className="shrink-0 tabular" dateTime={date} title={fullDate(date)}>
+							{ago(date)}
+						</time>
+						{!c.evidential ? <span className="shrink-0 rounded-[4px] bg-fill px-1 text-caption">Not evidence</span> : null}
+						{!c.embedded ? <span className="shrink-0">Indexing</span> : null}
+					</span>
+				</span>
+			</button>
+			{expanded && ref?.href ? (
+				<a href={ref.href} target="_blank" rel="noreferrer noopener" className="mb-1.5 ms-[3.125rem] inline-block text-footnote text-link hover:underline">
+					Open {ref.text}
+				</a>
+			) : null}
+			{expanded && ref?.pack ? (
+				<Link to="/sites/$slug/knowledge/brand-pack" params={{ slug: site.slug }} className="mb-1.5 ms-[3.125rem] inline-block text-footnote text-link hover:underline">
+					Open the brand pack
+				</Link>
+			) : null}
+			{isNote && mode === "expand" ? (
+				<div className="absolute end-1 top-1.5">
 					<Menu>
 						<MenuTrigger render={<IconButton icon={MoreHorizontalIcon} label={`Note actions${title ? `: ${title}` : ""}`} />} />
 						<MenuPopup align="end">
@@ -471,6 +516,79 @@ function ChunkRow({ c, q, site, onEdit, onDelete }: { c: KnowledgeChunk; q: stri
 				</div>
 			) : null}
 		</li>
+	);
+}
+
+/** The selected chunk in full: what it says, where it came from, when, and whether it counts as evidence. */
+function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChunk; q: string; site: Site; status: KnowledgeStatusResponse | undefined; onEdit: () => void; onDelete: () => void }) {
+	const m = SOURCE_META[c.source];
+	const ref = refOf(c);
+	const title = c.source === "human" && typeof c.meta.title === "string" ? c.meta.title : null;
+	const isNote = c.source === "human" && c.sourceRef === "note";
+	const read = c.source === "crawl" ? status?.lastCrawl : c.source === "code" ? status?.lastCodeRead : null;
+	const trust: Record<KnowledgeChunk["source"], string> = {
+		human: "Outranks every other source",
+		code: "Second in trust, after your notes",
+		crawl: "Third in trust, after notes and code",
+		agent: "Kept for context, never evidence",
+	};
+	const rows: { term: string; value: ReactNode }[] = [];
+	if (ref)
+		rows.push({
+			term: c.source === "code" ? "File" : c.source === "crawl" ? "Page" : "From",
+			value: ref.href ? (
+				<a href={ref.href} target="_blank" rel="noreferrer noopener" title={c.sourceRef ?? undefined} className="break-all text-link hover:underline">
+					{ref.text}
+				</a>
+			) : ref.pack ? (
+				<Link to="/sites/$slug/knowledge/brand-pack" params={{ slug: site.slug }} className="text-link hover:underline">
+					{ref.text}
+				</Link>
+			) : (
+				<span className={cn("break-all", ref.mono && "font-mono text-footnote")}>{ref.text}</span>
+			),
+		});
+	if (c.fetchedAt) rows.push({ term: c.source === "human" ? "Written" : "Read", value: <time dateTime={c.fetchedAt}>{fullDate(c.fetchedAt)}</time> });
+	rows.push({ term: "Updated", value: <time dateTime={c.updatedAt}>{fullDate(c.updatedAt)}</time> });
+	if (read) {
+		const f = freshness(read, "");
+		rows.push({ term: c.source === "code" ? "Code last read" : "Site last read", value: <span className={f.tone === "danger" ? "text-danger" : undefined}>{f.text}</span> });
+	}
+	rows.push({ term: "Evidence", value: c.evidential ? "Can support claims in posts" : <Status>Not used as evidence</Status> });
+	rows.push({ term: "Search", value: c.embedded ? "Indexed" : "Still being indexed" });
+
+	return (
+		<article aria-label="Selected knowledge" className="max-w-[46rem] px-8 pb-16 pt-6">
+			<div className="flex items-center gap-3">
+				<Tile icon={m.icon} tint={m.tint} size="md" />
+				<div className="min-w-0 flex-1">
+					<p className="text-callout font-medium text-foreground">{m.label}</p>
+					<p className="text-footnote text-muted-foreground">{trust[c.source]}</p>
+				</div>
+				{isNote ? (
+					<div className="flex shrink-0 gap-2">
+						<Button size="sm" icon={PencilEdit02Icon} onClick={onEdit}>
+							Edit note
+						</Button>
+						<Button size="sm" variant="destructive" icon={Delete02Icon} onClick={onDelete}>
+							Delete note
+						</Button>
+					</div>
+				) : null}
+			</div>
+			{title ? <h2 className="mt-5 text-title text-foreground">{title}</h2> : null}
+			<p className={cn("max-w-[65ch] whitespace-pre-line break-words text-[0.9375rem] leading-relaxed text-foreground", title ? "mt-2" : "mt-5")}>
+				<Highlight text={c.text} q={q} />
+			</p>
+			<dl className="mt-7 divide-y divide-separator overflow-hidden rounded-group border border-border">
+				{rows.map((r) => (
+					<div key={r.term} className="flex min-h-10 items-center gap-4 px-3.5 py-2 text-callout">
+						<dt className="w-32 shrink-0 text-muted-foreground">{r.term}</dt>
+						<dd className="min-w-0 flex-1 text-foreground">{r.value}</dd>
+					</div>
+				))}
+			</dl>
+		</article>
 	);
 }
 

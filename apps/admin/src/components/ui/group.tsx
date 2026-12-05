@@ -29,7 +29,7 @@ export function Group({
 	return (
 		<section className={cn("min-w-0", className)} aria-labelledby={title && titleId ? titleId : undefined}>
 			{title || action ? (
-				<div className="mb-2 flex min-h-6 items-end justify-between gap-3 px-0.5">
+				<div className="mb-2 flex min-h-6 items-baseline justify-between gap-3">
 					{title ? (
 						<h2 id={titleId} className="text-callout font-semibold text-foreground">
 							{title}
@@ -41,19 +41,20 @@ export function Group({
 				</div>
 			) : null}
 			<div className={cn("surface overflow-hidden", bodyClassName)}>{children}</div>
-			{footer ? <div className="mt-2 px-0.5 text-footnote text-muted-foreground">{footer}</div> : null}
+			{footer ? <div className="mt-2 text-footnote text-muted-foreground">{footer}</div> : null}
 		</section>
 	);
 }
 
 const rowBase =
-	"relative flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-start before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-separator first:before:hidden pointer-coarse:min-h-12";
-const inset = "before:start-[var(--row-inset,0.875rem)]";
+	"relative flex min-h-11 w-full items-center gap-3 px-4 py-2 text-start before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-separator first:before:hidden pointer-coarse:min-h-12";
+// One inner edge for every surface: content starts 16px in, and hairlines start where the text does.
+const inset = "before:start-[var(--row-inset,1rem)]";
 
 /** A static row. `leading` is usually a Tile; it moves the hairline to the text edge. */
 export function Row({ leading, title, detail, trailing, className, children }: { leading?: ReactNode; title?: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string; children?: ReactNode }) {
 	return (
-		<div className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, className)}>
+		<div className={cn(rowBase, inset, leading ? "[--row-inset:3.25rem]" : null, className)}>
 			{leading}
 			{children ?? <RowText title={title} detail={detail} />}
 			{trailing ? <div className="ms-auto flex shrink-0 items-center gap-2 text-muted-foreground">{trailing}</div> : null}
@@ -73,7 +74,7 @@ export function RowText({ title, detail }: { title: ReactNode; detail?: ReactNod
 /** A row that navigates: highlights on press and ends in a chevron, like a Settings row. */
 export function RowLink({ leading, title, detail, trailing, className, ...link }: LinkProps & { leading?: ReactNode; title: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string }) {
 	return (
-		<Link {...link} className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover focus-visible:outline-none active:bg-fill", className)}>
+		<Link {...link} className={cn(rowBase, inset, leading ? "[--row-inset:3.25rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover focus-visible:outline-none active:bg-fill", className)}>
 			{leading}
 			<RowText title={title} detail={detail} />
 			<div className="ms-auto flex shrink-0 items-center gap-1.5 text-muted-foreground">
@@ -91,7 +92,7 @@ export function RowButton({ leading, title, detail, trailing, className, onClick
 			type="button"
 			onClick={onClick}
 			disabled={disabled}
-			className={cn(rowBase, inset, leading ? "[--row-inset:3.125rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover active:bg-fill disabled:opacity-40", tone === "link" && "[&_.row-title]:text-link", tone === "danger" && "[&_.row-title]:text-danger", className)}
+			className={cn(rowBase, inset, leading ? "[--row-inset:3.25rem]" : null, "outline-none transition-colors duration-100 hover:bg-card-hover focus-visible:bg-card-hover active:bg-fill disabled:opacity-40", tone === "link" && "[&_.row-title]:text-link", tone === "danger" && "[&_.row-title]:text-danger", className)}
 		>
 			{leading}
 			<div className="min-w-0 flex-1">

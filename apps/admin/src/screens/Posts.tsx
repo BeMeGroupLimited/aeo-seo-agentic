@@ -1,7 +1,9 @@
 /**
- * Posts. Its one job: work the held queue. Held posts lead, each saying in plain words
- * which check stopped it, with Release one press away. The other segments show what's
- * live, what the writer is on and what came down.
+ * Posts. Its one job: work the held queue. The inbox layout: a list column (held posts
+ * lead, each saying in plain words which check stopped it, with Release one press away;
+ * segments for what's live, what the writer is on and what came down) beside a pane that
+ * shows the selected post (the first one until you move) with its actions. Enter or Open
+ * goes to the full post page.
  *
  * Moving through the queue is the operator's most frequent action, so nothing here
  * animates. Keyboard: j/k (or arrows) move, Enter opens, e edits a held post, r releases
@@ -9,16 +11,19 @@
  */
 import type { PostState, PostSummary, Site } from "@aeo/contracts";
 import { Alert02Icon, Archive02Icon, InboxCheckIcon, News01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { SplitPlaceholder, SplitView } from "@/components/ui/split";
+import { Tile } from "@/components/ui/tile";
+import { templateGlyph } from "@/lib/glyphs";
+import { DESKTOP } from "@/lib/use-media";
+import { PostPane } from "./posts/PostPane.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Group } from "@/components/ui/group";
 import { Icon } from "@/components/ui/icon";
 import { Page } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/states";
-import { Status } from "@/components/ui/status";
 import { ago, fullDate, TEMPLATE_LABELS } from "@/lib/format";
 import { useCurrentSite, usePosts } from "@/lib/queries";
 import { useMedia } from "@/lib/use-media";
@@ -139,39 +144,38 @@ function PostsScreen({ site }: { site: Site }) {
 
 	const counts = (t: TabId) => (q.data ? byTab[t].length : undefined);
 	const narrow = useMedia("(max-width: 30rem)");
+	const desktop = useMedia(DESKTOP);
 	const heldCount = byTab.held.length;
 
-	return (
-		<Page
-			title="Posts"
-			subtitle={q.data ? <span>{heldCount ? `${heldCount} held for you · ${byTab.live.length} live` : `Nothing held · ${byTab.live.length} live`}</span> : null}
-			actions={<ShortcutsButton onClick={() => setShortcutsOpen(true)} />}
-		>
-			<div className="mb-3 max-w-full overflow-x-auto [scrollbar-width:none]">
-				<Segmented<TabId> size={narrow ? "sm" : "md"} label="Post state" value={tab} onChange={setTab} segments={TAB_IDS.map((id) => ({ value: id, label: TAB_LABEL[id], count: counts(id) }))} />
-			</div>
+	const shown = rows.find((r) => r.id === cursor) ?? rows[0] ?? null;
 
-			{q.isPending ? (
-				<Group>
+	const listColumn = (
+		<>
+			<div className="sticky top-[var(--toolbar-h)] z-20 border-b border-border bg-background/95 px-5 pb-2.5 pt-3 backdrop-blur-md">
+				<div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+					<Segmented<TabId> size={narrow ? "sm" : "md"} label="Post state" value={tab} onChange={setTab} segments={TAB_IDS.map((id) => ({ value: id, label: TAB_LABEL[id], count: counts(id) }))} />
+				</div>
+				{q.data ? (
+					<p className="mt-2 text-footnote text-muted-foreground">{heldCount ? `${heldCount} held for you · ${byTab.live.length} live` : `Nothing held · ${byTab.live.length} live`}</p>
+				) : null}
+			</div>
+			<div className="px-2 py-1.5">
+				{q.isPending ? (
 					<SkeletonRows label="Loading posts" count={5} />
-				</Group>
-			) : q.error ? (
-				<Group>
+				) : q.error ? (
 					<ErrorState what="posts" onRetry={() => q.refetch()} retrying={q.isFetching} />
-				</Group>
-			) : rows.length === 0 ? (
-				<Group>
+				) : rows.length === 0 ? (
 					<EmptyTab tab={tab} site={site} />
-				</Group>
-			) : (
-				<Group>
-					<ul aria-label={TAB_LABEL[tab]} className="flex flex-col gap-px p-1">
+				) : (
+					<ul aria-label={TAB_LABEL[tab]} className="flex flex-col gap-px">
 						{rows.map((p) => (
 							<PostRow
 								key={p.id}
 								p={p}
 								site={site}
 								isCursor={cursor === p.id}
+								isShown={desktop && shown?.id === p.id}
+								desktop={desktop}
 								releasing={releasing === p.id}
 								linkRef={(el) => {
 									if (el) linkRefs.current.set(p.id, el);
@@ -179,18 +183,26 @@ function PostsScreen({ site }: { site: Site }) {
 								}}
 								onFocus={() => setCursor(p.id)}
 								onRelease={() => void release(p)}
-								onEdit={() => edit(p)}
 							/>
 						))}
 					</ul>
-				</Group>
-			)}
+				)}
+				{tab === "held" && rows.length > 0 ? (
+					<p className="mt-2 px-3 pb-2 text-footnote text-muted-foreground max-lg:hidden">
+						Press <kbd className="font-sans font-semibold">J</kbd> and <kbd className="font-sans font-semibold">K</kbd> to move, <kbd className="font-sans font-semibold">R</kbd> to release, <kbd className="font-sans font-semibold">?</kbd> for all shortcuts.
+					</p>
+				) : null}
+			</div>
+		</>
+	);
 
-			{tab === "held" && rows.length > 0 ? (
-				<p className="mt-2.5 px-1 text-footnote text-muted-foreground max-lg:hidden">
-					Press <kbd className="font-sans font-semibold">J</kbd> and <kbd className="font-sans font-semibold">K</kbd> to move, <kbd className="font-sans font-semibold">R</kbd> to release, <kbd className="font-sans font-semibold">?</kbd> for all shortcuts.
-				</p>
-			) : null}
+	return (
+		<Page title="Posts" flush actions={<ShortcutsButton onClick={() => setShortcutsOpen(true)} />}>
+			<SplitView
+				listLabel={TAB_LABEL[tab]}
+				list={listColumn}
+				detail={shown ? <PostPane key={shown.id} site={site} postId={shown.id} /> : <SplitPlaceholder>{q.isPending ? null : "Choose a post to see it here."}</SplitPlaceholder>}
+			/>
 
 			<ShortcutsDialog
 				open={shortcutsOpen}
@@ -211,79 +223,84 @@ function PostRow({
 	p,
 	site,
 	isCursor,
+	isShown,
+	desktop,
 	releasing,
 	linkRef,
 	onFocus,
 	onRelease,
-	onEdit,
 }: {
 	p: PostSummary;
 	site: Site;
 	isCursor: boolean;
+	isShown: boolean;
+	desktop: boolean;
 	releasing: boolean;
 	linkRef: (el: HTMLAnchorElement | null) => void;
 	onFocus: () => void;
 	onRelease: () => void;
-	onEdit: () => void;
 }) {
 	const held = p.state === "held";
 	const state = POST_STATE[p.state];
 	const template = p.template ? TEMPLATE_LABELS[p.template] : null;
 	const reasons = p.failing.map(gateSummary);
+	const glyph = templateGlyph(p.template);
 	return (
 		<li
 			data-cursor={isCursor ? "" : undefined}
 			className={cn(
-				"group relative flex min-h-[3.25rem] items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-100 hover:bg-fill pointer-coarse:py-3",
-				isCursor && "bg-fill",
+				"group relative grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-2 pointer-coarse:py-2.5",
+				isShown ? "bg-selection" : isCursor ? "bg-fill" : "hover:bg-fill",
 			)}
 		>
-			{held ? (
-				<Icon icon={Alert02Icon} size={16} strokeWidth={1.9} className="shrink-0 self-start text-warning max-sm:mt-0.5 sm:mt-0.5" />
-			) : null}
-			<div className="min-w-0 flex-1">
+			<span title={template ?? "No template yet"} className="relative inline-flex h-7 w-6 items-center justify-start">
+				<Tile icon={glyph.icon} tint={glyph.tint} />
+			</span>
+			<div className="min-w-0">
 				<Link
 					ref={linkRef}
 					to="/sites/$slug/posts/$postId"
 					params={{ slug: site.slug, postId: p.id }}
 					onFocus={onFocus}
-					className="line-clamp-2 text-body text-foreground outline-none sm:line-clamp-1 after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-[inherit] focus-visible:after:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--ring)_55%,transparent)]"
+					onClick={(e) => {
+						// On desktop a pointer click shows the post in the pane; Enter (a click with no pointer) still opens it.
+						if (desktop && e.detail > 0) {
+							e.preventDefault();
+							onFocus();
+						}
+					}}
+					className="line-clamp-2 text-body text-foreground outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-[inherit] focus-visible:after:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--ring)_55%,transparent)]"
 				>
 					{p.title ?? "Untitled draft"}
 				</Link>
-								<p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-footnote text-muted-foreground sm:flex-nowrap">
-					{/* The reason is why the row is here: never cut on phones, where it gets its own line. */}
-					{held ? <span className="min-w-0 font-medium text-warning max-sm:w-full sm:truncate">{reasons.length ? reasons.join(", ") : "Held"}</span> : null}
-					{held && template ? <span aria-hidden="true" className="max-sm:hidden">·</span> : null}
-					{template ? <span className="shrink-0">{template}</span> : null}
-					{template ? (
-						<span aria-hidden="true" className="sm:hidden">
-							·
-						</span>
-					) : null}
-					<time dateTime={p.updatedAt} title={fullDate(p.updatedAt)} className="tabular shrink-0 sm:hidden">
-						{ago(p.updatedAt)}
-					</time>
-				</p>
+				{/* Held: the reason is why the row is here, shown in full beside its glyph. Otherwise the template (or the state, off the live list). */}
+				{held ? (
+					<p className="mt-0.5 flex min-w-0 items-start gap-1 text-footnote font-medium text-warning">
+						<Icon icon={Alert02Icon} size={13} strokeWidth={2} className="mt-px shrink-0" />
+						<span className="min-w-0">{reasons.length ? reasons.join(", ") : "Held"}</span>
+					</p>
+				) : (
+					<p className="mt-0.5 truncate text-footnote text-muted-foreground">{["published", "refreshed"].includes(p.state) ? (template ?? state.word) : [state.word, template].filter(Boolean).join(" · ")}</p>
+				)}
 			</div>
-			<time dateTime={p.updatedAt} title={`Updated ${fullDate(p.updatedAt)}`} className="tabular shrink-0 text-footnote text-muted-foreground max-sm:hidden">
-				{ago(p.updatedAt)}
-			</time>
-			{held ? (
-				<div className="relative z-10 flex shrink-0 items-center gap-1.5">
-					<Button size="sm" variant="plain" icon={PencilEdit02Icon} onClick={onEdit} className="max-md:hidden" title="Edit (E)">
-						Edit
-					</Button>
-					{/* A small push button, not a filled one: the queue shouldn't read as a wall of primaries. */}
-					<Button size="sm" variant="secondary" onClick={onRelease} busy={releasing} title="Release (R)">
+			<div className="flex flex-col items-end gap-1">
+				<time dateTime={p.updatedAt} title={`Updated ${fullDate(p.updatedAt)}`} className="tabular whitespace-nowrap pt-0.5 text-footnote text-muted-foreground">
+					{ago(p.updatedAt)}
+				</time>
+				{held ? (
+					// A small push button, shown where the eye is: the queue shouldn't read as a wall of buttons.
+					<Button
+						size="sm"
+						variant="secondary"
+						onClick={onRelease}
+						busy={releasing}
+						title="Release (R)"
+						className={cn("relative z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100", (isCursor || isShown || releasing) && "opacity-100")}
+					>
 						Release
 					</Button>
-				</div>
-			) : (
-				<Status tone={state.tone} className="relative max-sm:hidden">
-					{state.word}
-				</Status>
-			)}
+				) : null}
+			</div>
 		</li>
 	);
 }

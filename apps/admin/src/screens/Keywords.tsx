@@ -1,11 +1,11 @@
 /**
  * Keywords: the weekly approval. One job: decide on each candidate quickly.
  *
- * The list is an inset grouped surface of two-line rows, ranked; a segmented control
- * switches To review, Backlog and Rejected. Decisions apply at once (optimistic, no row
- * animation) with an undo toast. Details open beside the list on desktop without
- * blocking it, so J and K keep moving and the details follow; on phones they open in a
- * bottom sheet.
+ * The inbox layout: a list column of glyph rows (ranked; a segmented control switches To
+ * review, Backlog and Rejected) beside a details pane that always shows the keyword under
+ * the cursor (the first one until you move), so J and K move and the details follow.
+ * Decisions apply at once (optimistic, no row animation) with an undo toast. Phones get
+ * the list alone, with details in a bottom sheet.
  *
  * Keyboard: j/k (arrows) move, Enter details, a approve, r reject, e edit, x select,
  * u undo, Esc close or clear, ? shortcuts.
@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/motion/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
+import { SplitPlaceholder, SplitView } from "@/components/ui/split";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
@@ -26,10 +27,9 @@ import { plural } from "@/lib/format";
 import { keys, moveKeyword, useCurrentSite, useKeywords } from "@/lib/queries";
 import { useDocumentTitle } from "@/lib/title";
 import { DESKTOP, useMedia } from "@/lib/use-media";
-import { cn } from "@/lib/utils";
 import { Check } from "./keywords/Check.tsx";
 import { KeywordDetail } from "./keywords/KeywordDetail.tsx";
-import { KeywordRow, ROW_GRID } from "./keywords/KeywordRow.tsx";
+import { KeywordRow } from "./keywords/KeywordRow.tsx";
 import { ShortcutsDialog } from "./keywords/Shortcuts.tsx";
 
 const TABS = [
@@ -68,6 +68,9 @@ function KeywordsScreen({ site }: { site: Site }) {
 	const counts = list.data?.counts ?? countsSource.data?.counts;
 	const rows = list.data?.keywords ?? [];
 	const desktop = useMedia(DESKTOP);
+	const touch = useMedia("(pointer: coarse)");
+	// Touch screens have no hover to reveal the boxes, so selection is a mode, as in Mail on iPhone.
+	const [selectMode, setSelectMode] = useState(false);
 
 	const [cursor, setCursor] = useState<string | null>(null);
 	const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -87,6 +90,7 @@ function KeywordsScreen({ site }: { site: Site }) {
 		setSelected(new Set());
 		setEditing(null);
 		setPanelId(null);
+		setSelectMode(false);
 	}, [tab]);
 
 	const focusRow = useCallback((id: string | null) => {
@@ -286,6 +290,7 @@ function KeywordsScreen({ site }: { site: Site }) {
 	}, [rows, cursorIndex, current, cursor, selected, status, panelId, decide, focusRow, undo]);
 
 	const selecting = selected.size > 0;
+	const showChecks = selecting || selectMode;
 	const allSelected = selecting && rows.every((k) => selected.has(k.id));
 	const toggle = (id: string, on: boolean) =>
 		setSelected((s) => {
@@ -300,125 +305,145 @@ function KeywordsScreen({ site }: { site: Site }) {
 		setPanelId(null);
 		focusRow(id);
 	};
-	const detail = panelKeyword ? (
+	// Desktop: the details pane always shows a keyword: the one opened, else the cursor's, else the first.
+	const shown = desktop ? (rows.find((k) => k.id === (panelId ?? cursor)) ?? rows[0] ?? null) : panelKeyword;
+	const detailFor = (k: Keyword, closable: boolean) => (
 		<KeywordDetail
 			site={site}
-			k={panelKeyword}
-			onClose={closePanel}
-			onApprove={() => void decide([panelKeyword], "approved")}
-			onReject={() => void decide([panelKeyword], "rejected")}
+			k={k}
+			onClose={closable ? closePanel : undefined}
+			onApprove={() => void decide([k], "approved")}
+			onReject={() => void decide([k], "rejected")}
 			onEdit={() => {
-				setEditing(panelKeyword.id);
+				setEditing(k.id);
 				setPanelId(null);
 			}}
 		/>
-	) : null;
-	const sideOpen = desktop && Boolean(panelKeyword);
+	);
 
-	return (
-		<Page
-			title="Keywords"
-			width="wide"
-			actions={
-				<Button size="sm" onClick={() => setShortcutsOpen(true)} className="pointer-coarse:hidden" aria-keyshortcuts="?">
-					Shortcuts
-				</Button>
-			}
-		>
-			<div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+	const listColumn = (
+		<>
+			<div className="sticky top-[var(--toolbar-h)] z-20 border-b border-border bg-background/95 px-5 pb-2 pt-3 backdrop-blur-md">
 				<Segmented<KeywordTab>
 					label="Keyword status"
 					value={tab}
 					onChange={setTab}
 					segments={TABS.map((t) => ({ value: t.id, label: t.label, count: counts ? counts[t.status] : undefined }))}
 				/>
-				{selecting ? (
-					<div role="region" aria-label="Selected keywords" className="flex flex-wrap items-center gap-2">
-						<span className="tabular pe-1 text-callout font-medium text-foreground">{selected.size} selected</span>
-						{status !== "approved" ? (
-							<Button size="sm" variant="primary" icon={Tick02Icon} onClick={() => void decide(rows.filter((k) => selected.has(k.id)), "approved")}>
-								{`Approve ${selected.size}`}
-							</Button>
-						) : null}
-						{status !== "rejected" ? (
-							<Button size="sm" onClick={() => void decide(rows.filter((k) => selected.has(k.id)), "rejected")}>
-								{`Reject ${selected.size}`}
-							</Button>
-						) : null}
-						<Button size="sm" variant="plain" onClick={() => setSelected(new Set())}>
-							Clear
-						</Button>
-					</div>
-				) : null}
-			</div>
-
-			<div className={cn("grid items-start gap-4", sideOpen && "grid-cols-[minmax(0,1fr)_22rem]")}>
-				<div className="overflow-hidden surface">
-					{list.isPending ? (
-						<SkeletonRows count={7} label="Loading keywords" />
-					) : list.error ? (
-						<ErrorState what="keywords" onRetry={() => void list.refetch()} retrying={list.isFetching} />
-					) : rows.length === 0 ? (
-						<EmptyTab tab={tab} onResearch={runResearch} researching={researching} />
-					) : (
-						<div role="table" aria-label={tabDef.label} aria-rowcount={rows.length} className="p-1 pt-0">
-							<div role="row" className={cn(ROW_GRID, "mb-1 h-9 border-b border-separator pe-1.5 text-footnote font-medium text-muted-foreground")}>
-								<div role="columnheader" className="flex justify-center ps-1">
-									<Check checked={allSelected} indeterminate={selecting && !allSelected} onChange={(on) => setSelected(on ? new Set(rows.map((k) => k.id)) : new Set())} label="Select all" />
-								</div>
-								<div role="columnheader">Question</div>
-								<div role="columnheader" className="hidden pe-2 text-end sm:block">
-									Score
-								</div>
-								<div role="columnheader" className="hidden pe-2 text-end sm:block">
-									AI gap
-								</div>
-								<div role="columnheader">
-									<span className="sr-only">Actions</span>
-								</div>
-							</div>
-							{rows.map((k) => (
-								<KeywordRow
-									key={k.id}
-									k={k}
-									status={status}
-									isCursor={cursor === k.id}
-									isOpen={panelId === k.id}
-									isSelected={selected.has(k.id)}
-									isEditing={editing === k.id}
-									buttonRef={(el) => {
-										if (el) rowRefs.current.set(k.id, el);
-										else rowRefs.current.delete(k.id);
-									}}
-									onFocus={() => setCursor(k.id)}
-									onOpen={() => {
-										setCursor(k.id);
-										setPanelId(k.id);
-									}}
-									onToggle={(on) => toggle(k.id, on)}
-									onApprove={() => void decide([k], "approved")}
-									onReject={() => void decide([k], "rejected")}
-									onSave={(q) => saveQuestion(k, q)}
-									onCancelEdit={() => {
-										setEditing(null);
-										focusRow(k.id);
-									}}
-								/>
-							))}
+				<div className="mt-2 flex min-h-8 items-center gap-2">
+					{rows.length > 0 && (!touch || showChecks) ? (
+						<Check checked={allSelected} indeterminate={selecting && !allSelected} onChange={(on) => setSelected(on ? new Set(rows.map((k) => k.id)) : new Set())} label="Select all" className="-ms-1.5" />
+					) : null}
+					{selecting ? (
+						<div role="region" aria-label="Selected keywords" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+							<span className="tabular pe-1 text-callout font-medium text-foreground">{selected.size} selected</span>
+							<span className="ms-auto flex items-center gap-1.5">
+								{status !== "approved" ? (
+									<Button size="sm" variant="primary" icon={Tick02Icon} onClick={() => void decide(rows.filter((k) => selected.has(k.id)), "approved")}>
+										{`Approve ${selected.size}`}
+									</Button>
+								) : null}
+								{status !== "rejected" ? (
+									<Button size="sm" onClick={() => void decide(rows.filter((k) => selected.has(k.id)), "rejected")}>
+										{`Reject ${selected.size}`}
+									</Button>
+								) : null}
+								<Button size="sm" variant="plain" onClick={() => setSelected(new Set())}>
+									Clear
+								</Button>
+							</span>
 						</div>
-					)}
+					) : rows.length > 0 ? (
+						<span className="text-footnote text-muted-foreground">{tab === "review" ? "Ranked by score" : tab === "backlog" ? "In the order the writer takes them" : "Most recent first"}</span>
+					) : null}
+					{touch && rows.length > 0 ? (
+						<Button
+							size="sm"
+							variant="plain"
+							className="ms-auto shrink-0"
+							onClick={() => {
+								if (showChecks) setSelected(new Set());
+								setSelectMode(!showChecks);
+							}}
+						>
+							{showChecks ? "Done" : "Select"}
+						</Button>
+					) : null}
 				</div>
-
-				{sideOpen ? (
-					<aside aria-label="Keyword details" className="surface sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin]">
-						{detail}
-					</aside>
-				) : null}
 			</div>
+
+			<div className="px-2 py-1.5">
+				{list.isPending ? (
+					<SkeletonRows count={7} label="Loading keywords" />
+				) : list.error ? (
+					<ErrorState what="keywords" onRetry={() => void list.refetch()} retrying={list.isFetching} />
+				) : rows.length === 0 ? (
+					<EmptyTab tab={tab} onResearch={runResearch} researching={researching} />
+				) : (
+					<div role="table" aria-label={tabDef.label} aria-rowcount={rows.length} className="flex flex-col gap-px">
+						{rows.map((k) => (
+							<KeywordRow
+								key={k.id}
+								k={k}
+								status={status}
+								isCursor={cursor === k.id}
+								isOpen={shown?.id === k.id}
+								isSelected={selected.has(k.id)}
+								selecting={showChecks}
+								touch={touch}
+								isEditing={editing === k.id}
+								buttonRef={(el) => {
+									if (el) rowRefs.current.set(k.id, el);
+									else rowRefs.current.delete(k.id);
+								}}
+								onFocus={() => setCursor(k.id)}
+								onOpen={() => {
+									setCursor(k.id);
+									setPanelId(k.id);
+								}}
+								onToggle={(on) => toggle(k.id, on)}
+								onApprove={() => void decide([k], "approved")}
+								onReject={() => void decide([k], "rejected")}
+								onSave={(q) => saveQuestion(k, q)}
+								onCancelEdit={() => {
+									setEditing(null);
+									focusRow(k.id);
+								}}
+							/>
+						))}
+					</div>
+				)}
+			</div>
+		</>
+	);
+
+	return (
+		<Page
+			title="Keywords"
+			flush
+			actions={
+				<Button size="sm" onClick={() => setShortcutsOpen(true)} className="pointer-coarse:hidden" aria-keyshortcuts="?">
+					Shortcuts
+				</Button>
+			}
+		>
+			<SplitView
+				listLabel={tabDef.label}
+				list={listColumn}
+				detail={
+					shown ? (
+						<aside aria-label="Keyword details" className="max-w-[46rem] px-8 py-7">
+							{detailFor(shown, false)}
+						</aside>
+					) : (
+						<SplitPlaceholder>{list.isPending ? null : list.error ? "Keywords couldn't load." : "Nothing to show here yet."}</SplitPlaceholder>
+					)
+				}
+			/>
 
 			{!desktop ? (
 				<BottomSheet open={Boolean(panelKeyword)} onOpenChange={(o) => !o && closePanel()} snapPoints={[0.92]} labels={{ label: "Keyword details" }}>
-					<div className="pt-1">{detail}</div>
+					<div className="pt-1">{panelKeyword ? detailFor(panelKeyword, true) : null}</div>
 				</BottomSheet>
 			) : null}
 

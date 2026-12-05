@@ -30,6 +30,19 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
   - `Page` gives every screen a sticky toolbar with the title, the subtitle, a breadcrumb back link, and actions on the trailing side.
   - Related rows go in a `Group` (a hairline surface with rows split by inset hairlines).
   - View switches use the `Segmented` control (muted labels, a gliding grey pill).
+  - List screens (Keywords, Posts, Knowledge, Activity) use the inbox layout, `SplitView`: a list column with the selected item's detail always open beside it on desktop.
+  - Every row leads with a tinted glyph for its kind (`src/lib/glyphs.ts`). Scores are drawn as `SignalMeter` bars, not bare numbers.
+
+## Alignment
+
+One edge per level, never a new one per component (owner 2026-12-06: "better alignments").
+
+- Section titles sit on the card edge, which is also the page title's edge.
+- Everything inside a card starts 16px in. Row hairlines start where the text does.
+- In split screens, the toolbar title, list headers, day labels and row glyphs share one edge, 20px in from the list column. Row text starts 56px in, and the detail pane's content 32px in.
+- Cards in one row share their top and bottom edges. Paired section headers share a baseline, and their trailing notes end flush with the card's edge.
+- The sidebar's top band is exactly the toolbar's height, so the top hairline runs straight across the panes.
+- Toolbar title, breadcrumb and subtitle share one baseline.
 
 ## Rules
 

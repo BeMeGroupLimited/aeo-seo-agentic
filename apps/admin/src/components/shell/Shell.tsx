@@ -107,8 +107,11 @@ function SidebarContents({ site, sites, active, inSheet }: { site: Site | undefi
 		</li>
 	);
 	return (
-		<div className={cn("flex min-h-0 flex-1 flex-col", inSheet ? "gap-3 pt-1" : "px-2.5 pb-2.5 pt-2.5")}>
-			<SiteSwitcher site={site} sites={sites} />
+		<div className={cn("flex min-h-0 flex-1 flex-col", inSheet ? "gap-3 pt-1" : "px-2.5 pb-2.5")}>
+			{/* On desktop the switcher sits in a band exactly as tall as the page toolbar, so the top hairline runs straight across both panes. */}
+			<div className={cn(!inSheet && "-mx-2.5 flex h-14 items-center border-b border-border px-2.5")}>
+				<SiteSwitcher site={site} sites={sites} />
+			</div>
 			<nav aria-label={site ? site.profile.name : "All sites"} className={cn("min-h-0 flex-1 overflow-y-auto", !inSheet && "mt-3")}>
 				<LayoutGroup id={inSheet ? "nav-sheet" : "nav-side"}>
 					{site ? (
@@ -168,7 +171,7 @@ function SiteSwitcher({ site, sites }: { site: Site | undefined; sites: Site[] }
 		<Menu>
 			<MenuTrigger
 				aria-label={site ? `Site: ${site.profile.name}. Switch site` : "All sites. Choose a site"}
-				className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start outline-none transition-colors hover:bg-fill data-[popup-open]:bg-fill-hover"
+				className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1 text-start outline-none transition-colors hover:bg-fill data-[popup-open]:bg-fill-hover"
 			>
 				{/* The site's initial on a neutral square: a placeholder, not a logo. */}
 				<span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground text-footnote font-semibold text-background">

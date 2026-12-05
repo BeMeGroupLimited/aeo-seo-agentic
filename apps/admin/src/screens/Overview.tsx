@@ -5,7 +5,7 @@
  * A new site shows its onboarding (crawl, code read, brand pack) until the pack is approved.
  */
 import type { Run, SetupBlocker, Site, SiteListResponse } from "@aeo/contracts";
-import { Alert02Icon, ArrowDown01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, News01Icon, Search01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, BookOpen01Icon, Cancel01Icon, Clock01Icon, News01Icon, Search01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useGSAP } from "@gsap/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -28,6 +28,7 @@ import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKnowled
 import { useDocumentTitle } from "@/lib/title";
 import { cn } from "@/lib/utils";
 import { runErrorText } from "@/lib/words";
+import { jobGlyph } from "@/lib/glyphs";
 
 gsap.registerPlugin(useGSAP);
 
@@ -83,13 +84,17 @@ function OverviewScreen({ site }: { site: Site }) {
 				{blockers ? <Blockers site={site} blockers={blockers} onDismiss={() => setBlockers(null)} /> : null}
 				<BlogNotice site={site} />
 				<Onboarding site={site} />
-				<NextStep site={site} />
-				<div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-					<div className="flex flex-col gap-7">
-						<Today site={site} />
-						<Spend site={site} />
+				{/* Cards in one row share their top and bottom edges. */}
+				<div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_22rem]">
+					<div className="flex min-w-0 flex-col gap-7">
+						<NextStep site={site} />
+						<Pipeline site={site} />
 					</div>
+					<Spend site={site} />
+				</div>
+				<div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_22rem]">
 					<RecentRuns site={site} />
+					<RunsCalendar site={site} />
 				</div>
 			</div>
 		</Page>
@@ -316,7 +321,7 @@ function NextStep({ site }: { site: Site }) {
 	const qc = useQueryClient();
 	if (!counts || posts.isPending)
 		return (
-			<section aria-label="Next step" aria-busy="true" className="surface p-5">
+			<section aria-label="Next step" aria-busy="true" className="surface px-4 py-5">
 				<div className="skeleton h-8 w-56" />
 				<div className="skeleton mt-3 h-3.5 w-72" />
 			</section>
@@ -380,7 +385,7 @@ function NextStep({ site }: { site: Site }) {
 			);
 	}
 	return (
-		<section aria-label="Next step" className="surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+		<section aria-label="Next step" className="surface flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center">
 			<Tile icon={icon} tint={tint} size="lg" className="max-sm:hidden" />
 			<div className="min-w-0 flex-1">
 				<p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -422,49 +427,166 @@ function CountUp({ value, format = (n: number) => String(Math.round(n)), classNa
 
 /* ----------------------------------------------------------- today & spend */
 
-function Today({ site }: { site: Site }) {
-	const q = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
+/** Where content is right now: each stage of the pipeline with its count, linking to where it's handled. */
+function Pipeline({ site }: { site: Site }) {
+	const counts = useKeywordCounts(site.id);
+	const posts = usePosts(site.id);
+	const digest = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
+	const by = (states: string[]) => posts.data?.posts.filter((p) => states.includes(p.state)).length;
+	const stages: { label: string; n: number | undefined; to: string; search?: Record<string, string>; tone?: "warning" }[] = [
+		{ label: "To review", n: counts?.new, to: "/sites/$slug/keywords" },
+		{ label: "Backlog", n: counts?.approved, to: "/sites/$slug/keywords", search: { tab: "backlog" } },
+		{ label: "Being written", n: by(["briefed", "drafted", "checked"]), to: "/sites/$slug/posts", search: { tab: "drafts" } },
+		{ label: "Held", n: by(["held"]), to: "/sites/$slug/posts", search: { tab: "held" }, tone: "warning" },
+		{ label: "Live", n: by(["published", "refreshed"]), to: "/sites/$slug/posts", search: { tab: "live" } },
+	];
+	const d = digest.data?.digest;
 	return (
-		<Group title="Today" titleId="today-title">
-			{q.isPending ? (
-				<div className="grid grid-cols-3 gap-4 p-4" aria-busy="true">
-					{[0, 1, 2].map((i) => (
-						<div key={i} className="skeleton h-10" />
-					))}
-				</div>
-			) : q.error ? (
-				<ErrorState what="today's summary" onRetry={() => q.refetch()} retrying={q.isFetching} />
-			) : (
-				<dl className="grid grid-cols-3 divide-x divide-separator rtl:divide-x-reverse">
-					<Stat label="Published" value={String(q.data.digest.published.length)} />
-					<Stat
-						label="Held"
-						value={String(q.data.digest.held.length)}
-						tone={q.data.digest.held.length ? "warning" : undefined}
-						href={q.data.digest.held.length ? { to: "/sites/$slug/posts", params: { slug: site.slug } } : undefined}
-					/>
-					<Stat label="Cost" value={money(q.data.digest.costUsd)} />
-				</dl>
-			)}
+		<Group
+			title="Pipeline"
+			titleId="pipeline-title"
+			action={d ? <span className="text-footnote text-muted-foreground">Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent</span> : undefined}
+		>
+			{/* Phones swipe the stages sideways; wider screens show all five in a row. */}
+			<ol className="flex snap-x overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible">
+				{stages.map((st, i) => (
+					<li key={st.label} className="relative min-w-[6.5rem] shrink-0 snap-start border-separator [&:not(:last-child)]:border-e sm:min-w-0">
+						<Link
+							to={st.to as "/sites/$slug/keywords"}
+							params={{ slug: site.slug }}
+							search={st.search as never}
+							className="flex h-full flex-col gap-1 px-4 py-3.5 outline-none transition-colors hover:bg-card-hover focus-visible:bg-card-hover"
+						>
+							<span className="text-footnote text-muted-foreground">{st.label}</span>
+							{st.n === undefined ? (
+								<span className="skeleton mt-1 h-6 w-8" />
+							) : (
+								<span className={cn("font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular", st.tone === "warning" && st.n > 0 ? "text-warning" : "text-foreground")}>{st.n}</span>
+							)}
+						</Link>
+						{i < stages.length - 1 ? (
+							<span aria-hidden="true" className="absolute -end-2.5 top-1/2 z-10 hidden size-5 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground sm:inline-flex">
+								<Icon icon={ArrowRight01Icon} size={12} strokeWidth={2.25} className="rtl:-scale-x-100" />
+							</span>
+						) : null}
+					</li>
+				))}
+			</ol>
 		</Group>
 	);
 }
 
-function Stat({ label, value, tone, href }: { label: string; value: string; tone?: "warning"; href?: { to: string; params: Record<string, string> } }) {
-	const figure = <span className={cn("font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular", tone === "warning" ? "text-warning" : "text-foreground")}>{value}</span>;
+/**
+ * Did jobs fail recently? The last 14 days as two calendar weeks, like a month view in
+ * Calendar: each day shows how many jobs ran, on a green wash, or red when one failed.
+ * Readable whether the data is sparse or busy. The cells settle in once per visit (GSAP).
+ */
+function RunsCalendar({ site }: { site: Site }) {
+	const q = useQuery({ queryKey: ["sites", site.id, "runs-chart"], queryFn: () => api.runsPage(site.id, { limit: 200 }), staleTime: 60_000 });
+	const ref = useRef<HTMLOListElement>(null);
+	const days = Array.from({ length: 14 }, (_, i) => {
+		const d = new Date();
+		d.setHours(0, 0, 0, 0);
+		d.setDate(d.getDate() - (13 - i));
+		return d;
+	});
+	const buckets = days.map((d) => {
+		const next = new Date(d);
+		next.setDate(d.getDate() + 1);
+		const runs = (q.data?.runs ?? []).filter((r) => r.job !== "knowledge-embed" && Date.parse(r.createdAt) >= d.getTime() && Date.parse(r.createdAt) < next.getTime());
+		return { day: d, total: runs.length, failed: runs.filter((r) => r.status === "failed" || r.status === "refused").length };
+	});
+	const max = Math.max(1, ...buckets.map((b) => b.total));
+	const lastFailure = (q.data?.runs ?? []).find((r) => r.status === "failed" || r.status === "refused");
+	const failed = buckets.reduce((n, b) => n + b.failed, 0);
+	const total = buckets.reduce((n, b) => n + b.total, 0);
+	const weekday = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
+	const full = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" });
+	useGSAP(
+		() => {
+			if (!q.data || !ref.current) return;
+			const mm = gsap.matchMedia();
+			mm.add("(prefers-reduced-motion: no-preference)", () => {
+				gsap.from(ref.current!.children, { opacity: 0, scale: 0.9, duration: 0.35, ease: "power2.out", stagger: 0.02 });
+			});
+			return () => mm.revert();
+		},
+		{ dependencies: [Boolean(q.data)], scope: ref },
+	);
 	return (
-		<div className="px-4 py-3">
-			<dt className="text-footnote text-muted-foreground">{label}</dt>
-			<dd className="mt-0.5">
-				{href ? (
-					<Link to={href.to} params={href.params} className="rounded-md underline-offset-4 hover:underline" aria-label={`${value} held. Review held posts`}>
-						{figure}
-					</Link>
-				) : (
-					figure
-				)}
-			</dd>
-		</div>
+		<Group
+			title="Runs, last 14 days"
+			titleId="runs-cal-title"
+			className="flex flex-col"
+			bodyClassName="flex flex-1 flex-col"
+			action={
+				q.data ? (
+					<span className="text-footnote text-muted-foreground">
+						{total} runs
+						{failed ? (
+							<>
+								, <span className="text-danger">{failed} failed</span>
+							</>
+						) : null}
+					</span>
+				) : undefined
+			}
+		>
+			{q.isPending ? (
+				<div className="skeleton m-4 flex-1" aria-busy="true" />
+			) : q.error ? (
+				<ErrorState what="runs" onRetry={() => q.refetch()} retrying={q.isFetching} />
+			) : (
+				<>
+				<div className="flex flex-1 flex-col justify-center p-4">
+					<div aria-hidden="true" className="mb-1.5 grid grid-cols-7 gap-1.5 text-center text-caption text-muted-foreground">
+						{days.slice(0, 7).map((d) => (
+							<span key={d.toISOString()}>{weekday.format(d)}</span>
+						))}
+					</div>
+					<ol ref={ref} className="grid grid-cols-7 gap-1.5">
+						{buckets.map((b, i) => {
+							const today = i === buckets.length - 1;
+							const wash = b.total ? `color-mix(in srgb, var(--tint-green) ${Math.round(14 + (b.total / max) * 36)}%, transparent)` : undefined;
+							const label = `${full.format(b.day)}: ${b.total ? `${b.total} ${b.total === 1 ? "run" : "runs"}` : "no runs"}${b.failed ? `, ${b.failed} failed` : ""}`;
+							return (
+								<li
+									key={b.day.toISOString()}
+									title={label}
+									aria-label={label}
+									style={{ background: wash }}
+									className={cn(
+										"relative flex aspect-square flex-col items-center justify-center rounded-lg text-footnote font-semibold tabular",
+										b.total ? "text-foreground" : "bg-fill text-muted-foreground/60",
+										today && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card",
+									)}
+								>
+									{b.total || <span className="text-caption font-normal">{b.day.getDate()}</span>}
+									{/* A red dot marks a day with a failed run; the count stays the day's total. */}
+									{b.failed ? <span aria-hidden="true" className="absolute end-1 top-1 size-1.5 rounded-full bg-danger" /> : null}
+								</li>
+							);
+						})}
+					</ol>
+				</div>
+				<div className="flex items-center gap-2 border-t border-separator px-4 py-2.5 text-footnote">
+					{lastFailure ? (
+						<>
+							<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-danger" />
+							<span className="min-w-0 flex-1 truncate text-muted-foreground">
+								Last failure: <span className="text-foreground">{jobLabel(lastFailure.job)}</span>, {ago(lastFailure.finishedAt ?? lastFailure.createdAt)}
+							</span>
+							<Link to="/sites/$slug/activity" params={{ slug: site.slug }} search={{ status: "failed" } as never} className="-me-1.5 -my-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
+								Show failed runs
+							</Link>
+						</>
+					) : (
+						<span className="text-muted-foreground">No failed runs in the last 200.</span>
+					)}
+				</div>
+				</>
+			)}
+		</Group>
 	);
 }
 
@@ -472,10 +594,13 @@ function Spend({ site }: { site: Site }) {
 	const q = useQuery({ queryKey: keys.spend(site.id), queryFn: () => api.spend(site.id), staleTime: 30_000 });
 	const title = q.data ? `Spend in ${monthName(q.data.month)}` : "Spend this month";
 	return (
-		<Group title={title} titleId="spend-title">
+		<section aria-labelledby="spend-title" className="surface flex flex-col">
+			<h2 id="spend-title" className="px-4 pt-3.5 text-callout font-semibold text-foreground">
+				{title}
+			</h2>
 			{q.isPending ? (
 				<div className="flex items-center gap-5 p-4" aria-busy="true">
-					<div className="skeleton size-20 rounded-full" />
+					<div className="skeleton size-16 rounded-full" />
 					<div className="flex-1 space-y-3">
 						<div className="skeleton h-7 w-28" />
 						<div className="skeleton h-4 w-40" />
@@ -485,7 +610,7 @@ function Spend({ site }: { site: Site }) {
 				<ErrorState what="spend" onRetry={() => q.refetch()} retrying={q.isFetching} />
 			) : (
 				<>
-					<div className="flex items-center gap-5 p-4">
+					<div className="flex flex-1 items-center gap-4 px-4 py-3">
 						<BudgetRing spent={q.data.monthToDateUsd} budget={q.data.monthlyBudgetUsd} reached={q.data.budgetReached} />
 						<div className="min-w-0">
 							<p className="font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular">{money(q.data.monthToDateUsd)}</p>
@@ -501,13 +626,13 @@ function Spend({ site }: { site: Site }) {
 					</div>
 					{q.data.byJob.length ? (
 						<div className="border-t border-separator px-4 pb-3 pt-2.5">
-							<p className="mb-1 text-footnote font-medium text-muted-foreground">Where it went</p>
-							<ul className="space-y-0.5">
+							<p className="mb-0.5 text-footnote font-medium text-muted-foreground">Where it went</p>
+							<ul>
 								{[...q.data.byJob]
 									.sort((a, b) => b.costUsd - a.costUsd)
-									.slice(0, 4)
+									.slice(0, 3)
 									.map((j) => (
-										<li key={j.job} className="flex items-baseline justify-between gap-3 text-callout">
+										<li key={j.job} className="flex items-baseline justify-between gap-3 text-footnote leading-5">
 											<span className="truncate text-foreground">{jobLabel(j.job)}</span>
 											<span className="shrink-0 text-muted-foreground tabular">{money(j.costUsd)}</span>
 										</li>
@@ -517,7 +642,7 @@ function Spend({ site }: { site: Site }) {
 					) : null}
 				</>
 			)}
-		</Group>
+		</section>
 	);
 }
 
@@ -545,12 +670,12 @@ function BudgetRing({ spent, budget, reached }: { spent: number; budget: number;
 		{ dependencies: [share] },
 	);
 	return (
-		<div className="relative size-20 shrink-0" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={spent} aria-label={`${pct}% of the monthly budget spent`}>
+		<div className="relative size-16 shrink-0" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={spent} aria-label={`${pct}% of the monthly budget spent`}>
 			<svg viewBox="0 0 112 112" className="size-full -rotate-90" aria-hidden="true">
 				<circle cx="56" cy="56" r={r} fill="none" stroke="var(--fill-hover)" strokeWidth="10" />
 				<circle ref={arc} cx="56" cy="56" r={r} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - share)} />
 			</svg>
-			<span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-callout font-semibold text-foreground tabular">
+			<span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-footnote font-semibold text-foreground tabular">
 				{pct}%
 			</span>
 		</div>
@@ -566,14 +691,14 @@ function RecentRuns({ site }: { site: Site }) {
 		queryFn: () => api.runs(site.id, 20),
 		staleTime: 2_000,
 		refetchInterval: (query) => runsRefetchInterval(query.state.data?.runs),
-		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 7) }),
+		select: (d) => ({ runs: d.runs.filter((r) => r.job !== "knowledge-embed").slice(0, 6) }),
 	});
 	return (
 		<Group
 			title="Recent runs"
 			titleId="runs-title"
 			action={
-				<Link to="/sites/$slug/activity" params={{ slug: site.slug }} className="-me-1.5 rounded-md px-1.5 py-0.5 text-callout text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
+				<Link to="/sites/$slug/activity" params={{ slug: site.slug }} className="-me-1.5 -my-0.5 rounded-md px-1.5 py-0.5 text-footnote text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
 					All activity
 				</Link>
 			}
@@ -598,6 +723,7 @@ function RunRow({ run }: { run: Run }) {
 	const error = failed ? runErrorText(run) : null;
 	return (
 		<Row
+			leading={<Tile icon={jobGlyph(run.job).icon} tint={jobGlyph(run.job).tint} />}
 			title={jobLabel(run.job)}
 			detail={
 				error ? (
@@ -609,9 +735,9 @@ function RunRow({ run }: { run: Run }) {
 			trailing={
 				<>
 					{/* A glyph plus the word: success stays quiet, anything else is coloured. */}
-					<span className={cn("inline-flex items-center gap-1.5 text-footnote", s.tone === "success" ? "text-muted-foreground" : s.tone === "danger" ? "text-danger" : s.tone === "warning" ? "text-warning" : "text-muted-foreground")}>
+					<span className={cn("inline-flex items-center gap-1.5 text-footnote [&>.word]:max-sm:sr-only", s.tone === "success" ? "text-muted-foreground" : s.tone === "danger" ? "text-danger" : s.tone === "warning" ? "text-warning" : "text-muted-foreground")}>
 						<Icon icon={run.status === "succeeded" ? Tick02Icon : failed ? Alert02Icon : Clock01Icon} size={14} strokeWidth={2} className={run.status === "succeeded" ? "text-success" : undefined} />
-						{s.word}
+						<span className="word">{s.word}</span>
 					</span>
 					<time dateTime={at} title={fullDate(at)} className="w-20 text-end text-footnote text-muted-foreground tabular">
 						{ago(at)}

@@ -43,7 +43,7 @@ export function SkeletonRows({ count = 4, label, lines = 2 }: { count?: number; 
 	return (
 		<div aria-busy="true" aria-label={label} role="status">
 			{Array.from({ length: count }, (_, i) => (
-				<div key={i} aria-hidden="true" className="relative flex min-h-11 items-center gap-3 px-3.5 py-2.5 before:absolute before:inset-x-0 before:start-3.5 before:top-0 before:h-px before:bg-separator first:before:hidden">
+				<div key={i} aria-hidden="true" className="relative flex min-h-11 items-center gap-3 px-4 py-2.5 before:absolute before:inset-x-0 before:start-4 before:top-0 before:h-px before:bg-separator first:before:hidden">
 					<div className="flex-1 space-y-2">
 						<div className="skeleton h-3.5" style={{ width: `${62 - ((i * 17) % 30)}%` }} />
 						{lines === 2 ? <div className="skeleton h-3 w-1/4" /> : null}

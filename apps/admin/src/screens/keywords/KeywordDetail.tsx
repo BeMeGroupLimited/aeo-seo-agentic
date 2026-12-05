@@ -15,6 +15,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
+import { SignalMeter } from "@/components/ui/meter";
 import { Status } from "@/components/ui/status";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -40,7 +41,8 @@ const SOURCE_WORD: Record<Keyword["sources"][number]["kind"], string> = {
 export interface DetailProps {
 	site: Site;
 	k: Keyword;
-	onClose: () => void;
+	/** Shown as a close button (phones). The desktop pane is always open, so it has none. */
+	onClose?: () => void;
 	onApprove: () => void;
 	onReject: () => void;
 	onEdit: () => void;
@@ -89,7 +91,7 @@ export function KeywordDetail({ site, k, onClose, onApprove, onReject, onEdit }:
 					<h2 ref={titleRef} tabIndex={-1} className="min-w-0 pt-0.5 font-display text-title text-foreground outline-none">
 						{k.question}
 					</h2>
-					<IconButton icon={Cancel01Icon} label="Close details" onClick={onClose} className="-me-1.5 -mt-0.5" />
+					{onClose ? <IconButton icon={Cancel01Icon} label="Close details" onClick={onClose} className="-me-1.5 -mt-0.5" /> : null}
 				</div>
 				{k.status !== "used" ? (
 					<div className="mt-3 flex flex-wrap gap-1.5">
@@ -139,10 +141,10 @@ export function KeywordDetail({ site, k, onClose, onApprove, onReject, onEdit }:
 					<span className="text-foreground">{k.intent ? INTENT_LABELS[k.intent] : "Not set"}</span>
 				</Prop>
 				<Prop label="Score">
-					<span className="tabular font-semibold text-foreground">{rank ?? "–"}</span>
+					<SignalMeter value={rank} label="Score" className="[&>span:last-child]:font-semibold [&>span:last-child]:text-foreground" />
 				</Prop>
 				<Prop label="AI gap">
-					<span className="tabular text-foreground">{gap ?? "–"}</span>
+					<SignalMeter value={gap} label="AI gap" className="[&>span:last-child]:text-foreground" />
 				</Prop>
 			</dl>
 

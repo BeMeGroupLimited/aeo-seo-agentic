@@ -1,16 +1,20 @@
 /**
- * One candidate: a two-line row like Mail. The question is the line you read; template
- * and intent sit under it; score and AI gap are the figures on the right. Approve and
- * reject are small icon buttons at the end of the row, shown where the eye already is
- * (hover, focus, the keyboard cursor) and always on touch. Rows are inset pills: grey on
- * hover and under the keyboard cursor, a blue tint when open or selected. No row
- * animation: decisions apply instantly.
+ * One candidate in the list column, like a message in Mail: a template glyph to scan by
+ * (it turns into a selection box on hover, focus or while selecting), the question on up
+ * to two lines, and a meta line with the template and score and AI gap drawn as signal
+ * bars. Approve and reject are small icon buttons at the end, shown where the eye already
+ * is (hover, focus, the keyboard cursor) and always on touch. Rows are inset pills: grey
+ * on hover and under the cursor, a blue tint when shown in the details pane or selected.
+ * No row animation: decisions apply instantly.
  */
 import type { Keyword, KeywordStatus } from "@aeo/contracts";
 import { Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { INTENT_LABELS, score100, TEMPLATE_LABELS } from "@/lib/format";
+import { SignalMeter } from "@/components/ui/meter";
+import { Tile } from "@/components/ui/tile";
+import { score100, TEMPLATE_LABELS } from "@/lib/format";
+import { templateGlyph } from "@/lib/glyphs";
 import { cn } from "@/lib/utils";
 import { Check } from "./Check.tsx";
 
@@ -20,6 +24,10 @@ export interface RowProps {
 	isCursor: boolean;
 	isOpen: boolean;
 	isSelected: boolean;
+	/** Selecting (any row selected, or Select mode on touch): every row shows its selection box. */
+	selecting: boolean;
+	/** Touch screen: no hover, so the box shows only while selecting. */
+	touch: boolean;
 	isEditing: boolean;
 	buttonRef: (el: HTMLButtonElement | null) => void;
 	onFocus: () => void;
@@ -31,35 +39,35 @@ export interface RowProps {
 	onCancelEdit: () => void;
 }
 
-/**
- * Shared column template, also used by the header row. Score comes first because the list
- * is ranked by it; AI gap beside it says how much answer engines leave open. On phones the
- * figures fold into the meta line and the actions drop under the question.
- */
-export const ROW_GRID = "grid grid-cols-[2.25rem_minmax(0,1fr)_auto] sm:grid-cols-[2.25rem_minmax(0,1fr)_3.5rem_3.5rem_4.25rem] items-center";
-
 export function KeywordRow(p: RowProps) {
 	const { k } = p;
 	const gap = score100(k.aiGap);
 	const rank = score100(k.score);
-	const meta = [k.template ? TEMPLATE_LABELS[k.template] : null, k.intent ? INTENT_LABELS[k.intent] : null].filter(Boolean).join(" · ");
+	const glyph = templateGlyph(k.template);
+	const template = k.template ? TEMPLATE_LABELS[k.template] : "No template yet";
 	const lit = p.isCursor || p.isOpen || p.isSelected;
 	const tint = p.isOpen || p.isSelected;
+	const showCheck = p.isSelected || p.selecting;
 	return (
 		<div
 			role="row"
 			data-cursor={p.isCursor ? "" : undefined}
 			className={cn(
-				ROW_GRID,
-				"group/row relative min-h-[3.25rem] rounded-lg pe-1.5",
+				"group/row relative grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg px-3 py-2 pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_auto]",
 				tint ? "bg-selection" : p.isCursor ? "bg-fill" : "hover:bg-fill",
 			)}
 		>
-			<div role="cell" className="flex justify-center ps-1 max-sm:self-start max-sm:pt-2">
-				<Check checked={p.isSelected} onChange={p.onToggle} label={`Select “${k.question}”`} />
+			<div role="cell" className="flex h-7 w-6 items-center justify-start pointer-coarse:size-11 pointer-coarse:justify-center">
+				{/* The glyph says what kind of page this becomes; it gives way to the selection box when you reach for it. */}
+				<span title={template} className={cn("inline-flex", showCheck ? "hidden" : !p.touch && "group-hover/row:hidden group-focus-within/row:hidden")}>
+					<Tile icon={glyph.icon} tint={glyph.tint} />
+				</span>
+				<span className={cn(showCheck ? "inline-flex" : p.touch ? "hidden" : "hidden group-hover/row:inline-flex group-focus-within/row:inline-flex")}>
+					<Check checked={p.isSelected} onChange={p.onToggle} label={`Select “${k.question}”`} />
+				</span>
 			</div>
 
-			<div role="cell" className="min-w-0 py-2 pe-3">
+			<div role="cell" className="min-w-0">
 				{p.isEditing ? (
 					<QuestionEditor initial={k.question} onSave={p.onSave} onCancel={p.onCancelEdit} />
 				) : (
@@ -70,25 +78,21 @@ export function KeywordRow(p: RowProps) {
 						onFocus={p.onFocus}
 						onClick={p.onOpen}
 						aria-expanded={p.isOpen}
-						className="-mx-1.5 -my-0.5 block w-[calc(100%+0.75rem)] rounded-md px-1.5 py-0.5 text-start outline-none focus-visible:outline-none"
+						className="-mx-1 block w-[calc(100%+0.5rem)] rounded-md px-1 text-start outline-none focus-visible:outline-none"
 					>
-						<span className="block text-body text-foreground">{k.question}</span>
-						<span className="block text-footnote text-muted-foreground">
-							{meta || "No template yet"}
-							{rank !== null ? <span className="tabular sm:hidden"> · Score {rank}</span> : null}
+						<span className="line-clamp-2 text-body text-foreground">{k.question}</span>
+						<span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-footnote text-muted-foreground">
+							<span>{template}</span>
+							<span aria-hidden="true">·</span>
+							<SignalMeter value={rank} label="Score" />
+							<span aria-hidden="true">·</span>
+							<span className="tabular">AI gap {gap ?? "–"}</span>
 						</span>
 					</button>
 				)}
 			</div>
 
-			<div role="cell" className="hidden pe-2 text-end sm:block">
-				<Figure value={rank} strong />
-			</div>
-			<div role="cell" className="hidden pe-2 text-end sm:block">
-				<Figure value={gap} />
-			</div>
-
-			<div role="cell" className={cn("flex items-center justify-end gap-0.5 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100 pointer-coarse:opacity-100", lit && "sm:opacity-100")}>
+			<div role="cell" className={cn("flex items-center gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100", lit && "opacity-100")}>
 				{p.status !== "approved" && p.status !== "used" ? (
 					<RowAction label={`Approve “${k.question}”`} title="Approve (A)" icon={Tick02Icon} tone="approve" onClick={p.onApprove} />
 				) : null}
@@ -98,16 +102,6 @@ export function KeywordRow(p: RowProps) {
 			</div>
 		</div>
 	);
-}
-
-function Figure({ value, strong }: { value: number | null; strong?: boolean }) {
-	if (value === null)
-		return (
-			<span className="text-muted-foreground" aria-label="Not set">
-				–
-			</span>
-		);
-	return <span className={cn("tabular text-callout", strong ? "font-semibold text-foreground" : "text-muted-foreground")}>{value}</span>;
 }
 
 /** Small icon buttons at the end of the row; 40px targets on touch. */
