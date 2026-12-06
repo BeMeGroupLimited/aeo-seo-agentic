@@ -483,12 +483,12 @@ function RunFacts({ run, wide }: { run: Run; wide?: boolean }) {
 
 /** Where the run's tokens went, as one proportional bar with a legend: real counts only. */
 function ModelUse({ run, total }: { run: Run; total: number }) {
-	// Shades of the text colour, darkest for what costs most: colour is saved for states.
-	const parts: { label: string; n: number; shade: number }[] = [
-		{ label: "Input", n: run.inputTokens, shade: 85 },
-		{ label: "Output", n: run.outputTokens, shade: 60 },
-		{ label: "Cache read", n: run.cacheReadTokens, shade: 38 },
-		{ label: "Cache write", n: run.cacheWriteTokens, shade: 22 },
+	// One softened colour per kind of token, so the split reads at a glance.
+	const parts: { label: string; n: number; tint: string }[] = [
+		{ label: "Input", n: run.inputTokens, tint: "blue" },
+		{ label: "Output", n: run.outputTokens, tint: "indigo" },
+		{ label: "Cache read", n: run.cacheReadTokens, tint: "teal" },
+		{ label: "Cache write", n: run.cacheWriteTokens, tint: "gray" },
 	];
 	const shown = parts.filter((p) => p.n > 0);
 	return (
@@ -498,13 +498,13 @@ function ModelUse({ run, total }: { run: Run; total: number }) {
 			</p>
 			<div className="flex h-2 overflow-hidden rounded-full bg-fill" role="img" aria-label={shown.map((p) => `${p.label} ${num.format(p.n)}`).join(", ")}>
 				{shown.map((p) => (
-					<span key={p.label} style={{ flex: p.n, background: `color-mix(in srgb, var(--foreground) ${p.shade}%, transparent)` }} />
+					<span key={p.label} style={{ flex: p.n, background: `color-mix(in srgb, var(--tint-${p.tint}) 75%, transparent)` }} />
 				))}
 			</div>
 			<ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-footnote text-muted-foreground">
 				{shown.map((p) => (
 					<li key={p.label} className="inline-flex items-center gap-1.5">
-						<span aria-hidden="true" className="size-2 rounded-full" style={{ background: `color-mix(in srgb, var(--foreground) ${p.shade}%, transparent)` }} />
+						<span aria-hidden="true" className="size-2 rounded-full" style={{ background: `color-mix(in srgb, var(--tint-${p.tint}) 75%, transparent)` }} />
 						{p.label} <span className="tabular text-foreground">{num.format(p.n)}</span>
 					</li>
 				))}

@@ -23,7 +23,7 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
   - Surfaces: white panes and a faint grey sidebar, with hairline borders (`--border`, `--separator`).
   - Ink (near-black, or near-white in dark) fills the one primary button per screen.
   - Blue only for links and focus. Selection is a neutral grey pill, never blue.
-  - Colour only where it means something (owner, 2026-12-06): failures in red, held posts in amber, a site's live state, the held count. Row glyphs, charts, spend bars and the run calendar are neutral.
+  - Colour where it means something (owner, 2026-12-06): failures in red, held posts in amber, a site's live state, the held count. Data gets softened colour too (owner, later that day: "just not that much like before"): spend bars in each job's colour at 75%, the budget ring in blue, the run calendar as a soft green wash, the token bar, and the ranking bars. Row glyphs, icons and selection stay neutral.
   - Status colours are Apple's accessible variants, shown as a glyph or a small tinted chip, always with a word.
 - **Shape:** 8px controls, 12px surfaces (`surface` utility: white, 1px hairline, no shadow), 6px chips. Pills only for avatars and dots.
 - **Theme:** dark by default (owner's choice, 2026-12-06). Light and Match system are in the account menu.

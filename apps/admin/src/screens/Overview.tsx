@@ -577,7 +577,7 @@ function RunsCalendar({ site }: { site: Site }) {
 					<ol ref={ref} className="grid grid-cols-7 gap-1.5">
 						{buckets.map((b, i) => {
 							const today = i === buckets.length - 1;
-							const wash = b.total ? `color-mix(in srgb, var(--foreground) ${Math.round(10 + (b.total / max) * 22)}%, transparent)` : undefined;
+							const wash = b.total ? `color-mix(in srgb, var(--tint-green) ${Math.round(18 + (b.total / max) * 30)}%, transparent)` : undefined;
 							const label = `${full.format(b.day)}: ${b.total ? `${b.total} ${b.total === 1 ? "run" : "runs"}` : "no runs"}${b.failed ? `, ${b.failed} failed` : ""}`;
 							return (
 								<li
@@ -696,7 +696,7 @@ function Spend({ site }: { site: Site }) {
 										<span className="shrink-0 text-muted-foreground tabular">{money(j.costUsd)}</span>
 									</div>
 									<div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-fill">
-										<div className="h-full rounded-full" style={{ width: `${(j.costUsd / top) * 100}%`, background: "color-mix(in srgb, var(--foreground) 55%, transparent)" }} />
+										<div className="h-full rounded-full" style={{ width: `${(j.costUsd / top) * 100}%`, background: `color-mix(in srgb, var(--tint-${jobGlyph(j.job).tint}) 75%, transparent)` }} />
 									</div>
 								</li>
 							))}
@@ -714,7 +714,7 @@ function BudgetRing({ spent, budget, reached }: { spent: number; budget: number;
 	const c = 2 * Math.PI * r;
 	const arc = useRef<SVGCircleElement>(null);
 	const pct = Math.round(share * 100);
-	const color = reached ? "var(--danger)" : share >= 0.8 ? "var(--warning)" : "var(--foreground)";
+	const color = reached ? "var(--danger)" : share >= 0.8 ? "var(--warning)" : "var(--tint-blue)";
 	useGSAP(
 		() => {
 			const el = arc.current;

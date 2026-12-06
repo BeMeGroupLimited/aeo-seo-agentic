@@ -163,7 +163,7 @@ export function KeywordDetail({ site, k, onClose, onApprove, onReject, onEdit }:
 										<span className="tabular text-muted-foreground">{Math.round(c.value * 100)}</span>
 									</div>
 									<div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-fill">
-										<div className="h-full origin-left rounded-full bg-muted-foreground/60 rtl:origin-right" style={{ transform: `scaleX(${c.value})` }} />
+										<div className="h-full origin-left rounded-full bg-[color-mix(in_srgb,var(--tint-blue)_70%,transparent)] rtl:origin-right" style={{ transform: `scaleX(${c.value})` }} />
 									</div>
 								</li>
 							))}
