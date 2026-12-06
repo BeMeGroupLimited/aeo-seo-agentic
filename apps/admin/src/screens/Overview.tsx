@@ -168,7 +168,9 @@ function Blockers({ site, blockers, onDismiss }: { site: Site; blockers: SetupBl
 	return (
 		<div role="alert" className="surface px-4 py-3.5">
 			<div className="flex items-start gap-3">
-				<Icon icon={Alert02Icon} size={18} className="mt-px shrink-0 text-warning" />
+				<span className="flex h-5 shrink-0 items-center">
+					<Icon icon={Alert02Icon} size={18} className="text-warning" />
+				</span>
 				<div className="min-w-0 flex-1">
 					<p className="text-body font-semibold text-foreground">{site.profile.name} can't go live yet</p>
 					<ul className="mt-1 list-disc space-y-0.5 ps-4 text-callout text-muted-foreground">
@@ -256,7 +258,9 @@ function BlogNotice({ site }: { site: Site }) {
 		);
 	return (
 		<div role="status" className="surface flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-			<Icon icon={Alert02Icon} size={18} className="shrink-0 self-start text-danger sm:self-center" />
+			<span className="flex h-5 shrink-0 items-center self-start">
+				<Icon icon={Alert02Icon} size={18} className="text-danger" />
+			</span>
 			<div className="min-w-0 flex-1">
 				<p className="text-body font-semibold text-foreground">The blog isn't answering, so nothing can publish</p>
 				{q.data.detail ? <p className="mt-0.5 break-words font-mono text-footnote text-muted-foreground">{q.data.detail}</p> : null}
@@ -787,7 +791,10 @@ function RunRow({ run, titleOf }: { run: Run; titleOf: (id: string) => string | 
 	const g = jobGlyph(run.job);
 	return (
 		<div className="relative flex min-h-14 items-start gap-3 px-4 py-2.5 before:pointer-events-none before:absolute before:inset-x-0 before:start-[3.25rem] before:top-0 before:h-px before:bg-separator first:before:hidden">
-			<Tile icon={g.icon} tint={g.tint} className="mt-0.5" />
+			{/* The glyph centres on the title line: a box one line tall, the tile overflowing it evenly. */}
+			<span className="flex h-5 shrink-0 items-center">
+				<Tile icon={g.icon} tint={g.tint} />
+			</span>
 			<div className="min-w-0 flex-1">
 				<p className="flex items-center gap-2 text-body text-foreground">
 					<span className="truncate font-medium">{jobLabel(run.job)}</span>
@@ -798,7 +805,7 @@ function RunRow({ run, titleOf }: { run: Run; titleOf: (id: string) => string | 
 				</p>
 			</div>
 			<div className="shrink-0 text-end">
-				<time dateTime={at} title={fullDate(at)} className="block text-footnote text-foreground tabular">
+				<time dateTime={at} title={fullDate(at)} className="block text-footnote leading-5 text-foreground tabular">
 					{when(at)}
 				</time>
 				<span className="block text-footnote text-muted-foreground tabular">{[took, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ") || TRIGGER_WORD[run.trigger]}</span>

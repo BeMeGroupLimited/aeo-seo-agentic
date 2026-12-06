@@ -57,7 +57,7 @@ export function KeywordRow(p: RowProps) {
 				tint ? "bg-selection" : p.isCursor ? "bg-fill" : "hover:bg-fill",
 			)}
 		>
-			<div role="cell" className="flex h-7 w-6 items-center justify-start pointer-coarse:size-11 pointer-coarse:justify-center">
+			<div role="cell" className="flex h-5 w-6 items-center justify-start pointer-coarse:size-11 pointer-coarse:justify-center">
 				{/* The glyph says what kind of page this becomes; it gives way to the selection box when you reach for it. */}
 				<span title={template} className={cn("inline-flex", showCheck ? "hidden" : !p.touch && "group-hover/row:hidden group-focus-within/row:hidden")}>
 					<Tile icon={glyph.icon} tint={glyph.tint} />
@@ -92,7 +92,7 @@ export function KeywordRow(p: RowProps) {
 				)}
 			</div>
 
-			<div role="cell" className={cn("flex items-center gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100", lit && "opacity-100")}>
+			<div role="cell" className={cn("flex h-5 items-center gap-0.5 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100", lit && "opacity-100")}>
 				{p.status !== "approved" && p.status !== "used" ? (
 					<RowAction label={`Approve “${k.question}”`} title="Approve (A)" icon={Tick02Icon} tone="approve" onClick={p.onApprove} />
 				) : null}

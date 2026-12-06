@@ -465,7 +465,7 @@ function ChunkRow({ c, q, site, mode, selected, onSelect, onEdit, onDelete }: { 
 					isNote && mode === "expand" && "pe-11",
 				)}
 			>
-				<span className="pt-0.5" title={m.label}>
+				<span className="flex h-[1.125rem] shrink-0 items-center" title={m.label}>
 					<Tile icon={m.icon} tint={m.tint} />
 					<span className="sr-only">{m.label}</span>
 				</span>

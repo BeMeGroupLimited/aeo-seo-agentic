@@ -376,7 +376,7 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 					mode === "expand" && open && "bg-fill",
 				)}
 			>
-				<span className="pt-0.5">
+				<span className="flex h-5 shrink-0 items-center">
 					<RunGlyph run={run} />
 				</span>
 				<span className="min-w-0 flex-1">
@@ -393,7 +393,7 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 					) : null}
 					<span className="mt-0.5 block truncate text-footnote text-muted-foreground">{meta}</span>
 				</span>
-				<span className="shrink-0 pt-0.5">
+				<span className="flex h-5 shrink-0 items-center">
 					<Time iso={runAt(run)} />
 				</span>
 			</button>
@@ -620,7 +620,7 @@ function AuditRow({ e, site, title, job, selected, onSelect }: { e: AuditEntry; 
 		</>
 	);
 	const glyph = (
-		<span className="pt-0.5">
+		<span className="flex h-5 shrink-0 items-center">
 			<Tile icon={g.icon} tint={g.tint} />
 		</span>
 	);
@@ -641,7 +641,7 @@ function AuditRow({ e, site, title, job, selected, onSelect }: { e: AuditEntry; 
 						</span>
 						<span className="mt-0.5 block truncate text-footnote text-muted-foreground">{meta}</span>
 					</span>
-					<span className="shrink-0 pt-0.5">
+					<span className="flex h-5 shrink-0 items-center">
 						<Time iso={e.createdAt} />
 					</span>
 				</button>
@@ -664,7 +664,7 @@ function AuditRow({ e, site, title, job, selected, onSelect }: { e: AuditEntry; 
 				</p>
 				<p className="mt-0.5 truncate text-footnote text-muted-foreground">{meta}</p>
 			</div>
-			<span className="shrink-0 pt-0.5">
+			<span className="flex h-5 shrink-0 items-center">
 				<Time iso={e.createdAt} />
 			</span>
 		</li>

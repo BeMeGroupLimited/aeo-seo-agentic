@@ -254,7 +254,7 @@ function PostRow({
 				isShown ? "bg-selection" : isCursor ? "bg-fill" : "hover:bg-fill",
 			)}
 		>
-			<span title={template ?? "No template yet"} className="relative inline-flex h-7 w-6 items-center justify-start">
+			<span title={template ?? "No template yet"} className="relative inline-flex h-5 w-6 items-center justify-start">
 				<Tile icon={glyph.icon} tint={glyph.tint} />
 			</span>
 			<div className="min-w-0">
@@ -285,7 +285,7 @@ function PostRow({
 				)}
 			</div>
 			<div className="flex flex-col items-end gap-1">
-				<time dateTime={p.updatedAt} title={`Updated ${fullDate(p.updatedAt)}`} className="tabular whitespace-nowrap pt-0.5 text-footnote text-muted-foreground">
+				<time dateTime={p.updatedAt} title={`Updated ${fullDate(p.updatedAt)}`} className="flex h-5 items-center tabular whitespace-nowrap text-footnote text-muted-foreground">
 					{ago(p.updatedAt)}
 				</time>
 				{held ? (

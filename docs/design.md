@@ -64,6 +64,7 @@ One edge per level, never a new one per component (owner 2026-12-06: "better ali
 - Cards in one row share their top and bottom edges. Paired section headers share a baseline, and their trailing notes end flush with the card's edge.
 - The sidebar's top band is exactly the toolbar's height, so the top hairline runs straight across the panes.
 - Toolbar title, breadcrumb and subtitle share one baseline.
+- Icons and text (owner, 2026-12-06): in a row whose text runs to more than one line, the leading icon, the trailing time and the row actions all centre on the first line. Each sits in a box exactly one title line tall (`h-5` for 14px text) and overflows it evenly, never nudged with top padding. An icon heading a self-contained name block (an avatar with a name and a subtitle) centres on the whole block. Measured, no icon-and-text pair is off by 1.5px or more.
 
 ## Rules
 
