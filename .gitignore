@@ -13,3 +13,6 @@ infra/demo/.runtime/
 
 # MVP stack runtime files: registry with local DB passwords, generated compose/Caddy, client assets
 infra/mvp/.runtime/
+
+# Admin build: server bundle used only to prerender the SPA shell
+apps/admin/dist-server/

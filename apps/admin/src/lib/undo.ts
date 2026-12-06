@@ -7,7 +7,7 @@
  * The latest undo is also reachable from the keyboard (`u`) on screens that
  * bind it; Keywords keeps its own undo stack.
  */
-import { notify } from "../components/Toaster.tsx";
+import { notify } from "../components/ui/toast.tsx";
 
 const UNDO_MS = 6000;
 

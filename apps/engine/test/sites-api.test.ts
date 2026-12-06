@@ -85,3 +85,27 @@ describe("sites API", () => {
 		expect(spend).toMatchObject({ month: "2026-12", monthToDateUsd: 0, monthlyBudgetUsd: 120, remainingUsd: 120, budgetReached: false, byJob: [], alerts: [] });
 	});
 });
+
+describe("site icon", () => {
+	it("stores an https icon or an inline PNG, clears it, and refuses anything else", async () => {
+		const site = await t.createSite();
+		const patch = (icon: unknown) => t.request(`/api/sites/${site.id}`, { method: "PATCH", cookie, body: { profile: { icon } } });
+		expect(site.profile.icon).toBeNull();
+
+		const byUrl = await patch("https://example.com/favicon.ico");
+		expect(byUrl.status).toBe(200);
+		expect((await json<{ site: Site }>(byUrl)).site.profile.icon).toBe("https://example.com/favicon.ico");
+
+		const png = "data:image/png;base64,iVBORw0KGgo=";
+		const inline = await patch(png);
+		expect(inline.status).toBe(200);
+		expect((await json<{ site: Site }>(inline)).site.profile.icon).toBe(png);
+
+		for (const bad of ["http://example.com/i.png", "javascript:alert(1)", "data:image/svg+xml;base64,PHN2Zz4=", `data:image/png;base64,${"A".repeat(150_000)}`]) {
+			expect((await patch(bad)).status).toBe(400);
+		}
+
+		const cleared = await patch(null);
+		expect((await json<{ site: Site }>(cleared)).site.profile.icon).toBeNull();
+	});
+});
