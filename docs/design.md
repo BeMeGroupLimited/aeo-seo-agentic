@@ -27,7 +27,7 @@ The tokens live in `apps/admin/src/styles/app.css`, with the reason for each cho
   - Status colours are Apple's accessible variants, shown as a glyph or a small tinted chip, always with a word.
 - **Shape:** 8px controls, 12px surfaces (`surface` utility: white, 1px hairline, no shadow), 6px chips. Pills only for avatars and dots.
 - **Theme:** dark by default (owner's choice, 2026-12-06). Light and Match system are in the account menu.
-- **Card on card** (owner, 2026-12-06, with a phone-app reference): three tones, page → outer card (`shell`, 20px corners) → inner card (`surface`, 14px).
+- **Card on card** (owner, 2026-12-06, with a phone-app reference): three tones, page → outer card (`shell`, 20px corners) → inner card (`surface`, 14px). The outer card is the lighter layer, and the inner card sits on it a step darker, like an inset well.
   - No hairlines on cards: layers are told apart by tone alone. A card inside a card steps one tone lighter (`--card-nested`). Fields keep their borders.
   - The outer card hugs its inner card with a thin 6px rim on the sides and bottom.
   - Only the top is taller: a 40px label band (`ShellHeader`) with a quiet 13px label and an optional note or action on the right.

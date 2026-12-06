@@ -33,10 +33,10 @@
 	color-scheme: light;
 	--background: #ebebee;
 	--sidebar: #ebebee;
-	--shell: #f6f6f8;
-	--card: #ffffff;
-	--card-hover: #f4f4f6;
-	--card-nested: #f4f4f6;
+	--shell: #ffffff;
+	--card: #f3f3f5;
+	--card-hover: #ececef;
+	--card-nested: #e9e9ec;
 	--elevated: #ffffff;
 	--foreground: #18181b;
 	--muted-foreground: #6b6b73;
@@ -77,10 +77,10 @@
 	color-scheme: dark;
 	--background: #09090b;
 	--sidebar: #09090b;
-	--shell: #111113;
-	--card: #18181b;
-	--card-hover: #1f1f23;
-	--card-nested: #202024;
+	--shell: #1c1c1f;
+	--card: #121214;
+	--card-hover: #19191c;
+	--card-nested: #19191c;
 	--elevated: #232327;
 	--foreground: #ededef;
 	--muted-foreground: #9a9aa2;
@@ -287,14 +287,14 @@
 
 /*
  * Card on card (owner 2026-12-06): the page, then an outer card (shell) that holds a
- * section's header and its inner cards (surface). Each layer is one step lighter in dark
- * mode, so depth reads without shadows.
+ * section's header and its inner cards (surface). The outer card is the lighter layer and
+ * the inner card sits on it a step darker, like an inset well (owner, inverted 2026-12-06).
  */
 /* No hairlines on cards (owner, 2026-12-06): each layer is told apart by its tone alone. */
 @utility surface {
 	background: var(--card);
 	border-radius: var(--radius-group);
-	/* A card inside a card steps one tone lighter, so nested sections still read. */
+	/* A card inside a card steps one tone apart, so nested sections still read. */
 	& & {
 		background: var(--card-nested);
 	}
