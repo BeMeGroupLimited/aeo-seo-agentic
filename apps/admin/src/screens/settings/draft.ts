@@ -36,7 +36,7 @@ function update(siteId: string, next: Partial<Draft>) {
 	emit();
 }
 
-const PATCH_KEYS = ["name", "domain", "path", "framework", "hookupLevel", "theme", "callsToAction", "allowedOutboundDomains", "forbiddenClaims", "forbiddenTopics", "timeZone", "dailyCap", "monthlyBudgetUsd", "crawlMaxPages", "gates"] as const;
+const PATCH_KEYS = ["name", "domain", "icon", "path", "framework", "hookupLevel", "theme", "callsToAction", "allowedOutboundDomains", "forbiddenClaims", "forbiddenTopics", "timeZone", "dailyCap", "monthlyBudgetUsd", "crawlMaxPages", "gates"] as const;
 const cleanList = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

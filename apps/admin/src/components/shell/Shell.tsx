@@ -31,6 +31,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/motion/bottom-sheet";
 import { Icon, type IconSvgElement } from "@/components/ui/icon";
 import { Kbd } from "@/components/ui/kbd";
+import { SiteAvatar } from "@/components/ui/site-avatar";
 import { Menu, MenuItem, MenuLabel, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Toaster } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -314,8 +315,8 @@ function SitesList({ sites, current, collapsed }: { sites: Site[]; current: Site
 								title={collapsed ? `${s.profile.name} (${live ? "live" : "paused"})` : undefined}
 								className={cn("relative flex h-10 items-center gap-3 rounded-xl outline-none transition-colors hover:bg-fill", collapsed ? "mx-auto w-10 justify-center" : "px-2.5")}
 							>
-								<span aria-hidden="true" className={cn("relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-footnote font-semibold", here ? "bg-foreground text-background" : "bg-fill-hover text-foreground")}>
-									{s.profile.name.charAt(0).toUpperCase()}
+								<span aria-hidden="true" className="relative inline-flex shrink-0">
+									<SiteAvatar name={s.profile.name} icon={s.profile.icon} round inverted={here} />
 									{/* The dot marks a real state: green while the site publishes. */}
 									{live ? <span className="absolute -bottom-px -end-px size-2.5 rounded-full border-2 border-sidebar bg-success" /> : null}
 								</span>
@@ -348,10 +349,14 @@ function SiteSwitcher({ site, sites }: { site: Site | undefined; sites: Site[] }
 				aria-label={site ? `Site: ${site.profile.name}. Switch site` : "All sites. Choose a site"}
 				className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1 text-start outline-none transition-colors hover:bg-fill data-[popup-open]:bg-fill-hover"
 			>
-				{/* The site's initial on a neutral square: a placeholder, not a logo. */}
-				<span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground text-footnote font-semibold text-background">
-					{site ? site.profile.name.charAt(0).toUpperCase() : <Icon icon={Globe02Icon} size={15} />}
-				</span>
+				{/* The site's icon (Settings › Site), else its initial on a neutral square. */}
+				{site ? (
+					<SiteAvatar name={site.profile.name} icon={site.profile.icon} inverted />
+				) : (
+					<span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
+						<Icon icon={Globe02Icon} size={15} />
+					</span>
+				)}
 				<span className="min-w-0 flex-1">
 					<span className="block truncate text-callout font-semibold text-foreground">{site?.profile.name ?? "All sites"}</span>
 					<span className="block truncate text-footnote text-muted-foreground">{site ? site.profile.domain : `${sites.length} connected`}</span>

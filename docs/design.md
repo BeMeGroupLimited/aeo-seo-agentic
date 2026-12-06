@@ -49,7 +49,9 @@ After the owner's reference (2026-12-06), from top to bottom:
 - The site switcher, with a collapse button.
 - A search field (⌘K) that opens a command menu over pages, sites, keywords and posts.
 - Roomy rows (18px glyph, 14px label) in two groups split by a divider. The current row is a grey pill. Counts are pills, and held posts are red.
-- The Sites list, with each site's initial and a green dot while it publishes, plus "+" for Add site (`/sites?add=1`).
+- The Sites list, with each site's icon (or its initial when it has none) and a green dot while it publishes, plus "+" for Add site (`/sites?add=1`).
+
+A site's icon is set in Settings › Site: upload an image (cropped to a square 128px PNG in the browser and stored inline in the site profile), use the site's own favicon, or remove it. It shows wherever the site appears in the admin (sidebar, switcher, Sites list), never on the blog.
 - The account.
 
 Collapsed, it becomes an icon rail. Each row keeps its glyph, its pill marker and its accessible name, and the collapse button carries `aria-expanded`.

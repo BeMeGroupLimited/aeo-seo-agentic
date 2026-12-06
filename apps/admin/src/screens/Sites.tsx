@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { SiteAvatar } from "@/components/ui/site-avatar";
 import { TextField } from "@/components/ui/field";
 import { Group, RowLink } from "@/components/ui/group";
 import { Page } from "@/components/ui/page";
@@ -86,10 +87,8 @@ function SiteRow({ site }: { site: Site }) {
 			params={{ slug: site.slug }}
 			className="min-h-14 [--row-inset:3.5rem]"
 			leading={
-				// The site's initial on a neutral tile: an honest placeholder, not a logo.
-				<span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground text-footnote font-semibold text-background">
-					{site.profile.name.charAt(0).toUpperCase()}
-				</span>
+				// The site's icon (Settings › Site), else its initial on a neutral tile.
+				<SiteAvatar name={site.profile.name} icon={site.profile.icon} inverted />
 			}
 			title={<span className="font-medium">{site.profile.name}</span>}
 			detail={

@@ -2,16 +2,18 @@
 import { CTA_PLACEMENTS, contrastRatio, ctaIds, FRAMEWORKS, type CallToAction, type Site, type SiteProfile } from "@aeo/contracts";
 import { Add01Icon, Megaphone01Icon } from "@hugeicons/core-free-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyLine } from "@/components/ui/copy-line";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { fieldClass } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
+import { SiteAvatar } from "@/components/ui/site-avatar";
 import { ErrorState, SkeletonRows } from "@/components/ui/states";
 import { Status } from "@/components/ui/status";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { toIconDataUrl } from "@/lib/image";
 import { ago, fullDate, jobLabel } from "@/lib/format";
 import { keys, useJobs, useSecrets } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,7 @@ export function SiteSection({ work, set, errors }: SectionProps) {
 	return (
 		<>
 			<FormGroup>
+				<IconRow work={work} set={set} error={errors.icon} />
 				<TextRow label="Name" value={work.name} onChange={(v) => set({ ...work, name: v })} error={errors.name} inputProps={{ maxLength: 120 }} />
 				<TextRow label="Domain" value={work.domain} onChange={(v) => set({ ...work, domain: v.trim().toLowerCase() })} error={errors.domain} inputProps={{ spellCheck: false, autoComplete: "off", inputMode: "url", placeholder: "example.com" }} />
 				<TextRow label="Blog path" value={work.path} onChange={(v) => set({ ...work, path: v.trim() })} error={errors.path} inputProps={{ spellCheck: false, autoComplete: "off", placeholder: "/blog" }} hint={`Posts live at ${work.domain}${work.path}/…`} />
@@ -62,6 +65,73 @@ export function SiteSection({ work, set, errors }: SectionProps) {
 				/>
 			</FormGroup>
 		</>
+	);
+}
+
+/**
+ * The site's icon in the admin. Upload crops and resizes in the browser (lib/image.ts); the
+ * favicon option checks the site really serves one before using it. Saved with the rest of
+ * the section through the save bar.
+ */
+function IconRow({ work, set, error }: { work: SiteProfile; set: (w: SiteProfile) => void; error?: string }) {
+	const fileRef = useRef<HTMLInputElement>(null);
+	const [problem, setProblem] = useState<string | null>(null);
+	const [checking, setChecking] = useState(false);
+	const pick = async (file: File | undefined) => {
+		if (!file) return;
+		try {
+			set({ ...work, icon: await toIconDataUrl(file) });
+			setProblem(null);
+		} catch (err) {
+			setProblem(err instanceof Error ? err.message : "That image couldn't be used. Try a PNG or JPEG.");
+		}
+	};
+	const useFavicon = async () => {
+		const url = `https://${work.domain}/favicon.ico`;
+		setChecking(true);
+		const ok = await new Promise<boolean>((resolve) => {
+			const img = new Image();
+			img.onload = () => resolve(img.naturalWidth > 0);
+			img.onerror = () => resolve(false);
+			img.src = url;
+		});
+		setChecking(false);
+		if (ok) {
+			set({ ...work, icon: url });
+			setProblem(null);
+		} else setProblem(`${work.domain} doesn't serve an icon at /favicon.ico. Upload an image instead.`);
+	};
+	return (
+		<FieldRow label="Site icon" group align="start" error={problem ?? error} hint="Shown beside the site in the admin, not on the blog. Uploads are cropped to a square.">
+			{({ describedBy }) => (
+				<div className="flex flex-wrap items-center gap-2">
+					<SiteAvatar name={work.name || "?"} icon={work.icon} size={32} className="me-1" />
+					<input
+						ref={fileRef}
+						type="file"
+						accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+						className="sr-only"
+						tabIndex={-1}
+						aria-hidden="true"
+						onChange={(e) => {
+							void pick(e.target.files?.[0]);
+							e.target.value = "";
+						}}
+					/>
+					<Button size="sm" onClick={() => fileRef.current?.click()} aria-describedby={describedBy}>
+						Upload image
+					</Button>
+					<Button size="sm" variant="plain" busy={checking} onClick={() => void useFavicon()}>
+						Use the site's favicon
+					</Button>
+					{work.icon ? (
+						<Button size="sm" variant="plain" onClick={() => set({ ...work, icon: null })}>
+							Remove
+						</Button>
+					) : null}
+				</div>
+			)}
+		</FieldRow>
 	);
 }
 

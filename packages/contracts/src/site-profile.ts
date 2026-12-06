@@ -150,9 +150,28 @@ export type CallToAction = z.infer<typeof CallToActionSchema>;
 export const FRAMEWORKS = ["vite", "nextjs", "astro", "nuxt", "sveltekit", "wordpress", "webflow", "static", "other"] as const;
 export const HOOKUP_LEVELS = ["A", "B", "C"] as const;
 
+/**
+ * The site's square icon in the admin (sidebar, site switcher, site list). Never shown to
+ * readers. Either an https URL (for example the site's favicon), or a small PNG the admin
+ * cropped and resized and stores inline as a data URL, so no file storage is needed. Inline
+ * SVG is refused: it can carry scripts.
+ */
+export const SiteIconSchema = z
+	.string()
+	.max(140_000, "Use an image under 100 KB")
+	.refine((v) => {
+		if (/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v)) return true;
+		try {
+			return new URL(v).protocol === "https:";
+		} catch {
+			return false;
+		}
+	}, "Use an https address or upload a PNG");
+
 export const SiteProfileSchema = z.object({
 	name: z.string().trim().min(1).max(120),
 	domain: hostname,
+	icon: SiteIconSchema.nullable().default(null),
 	path: sitePath.default("/blog"),
 	framework: z.enum(FRAMEWORKS).default("other"),
 	/** A subdomain, B path rewrite (default), C framework package (later). */
