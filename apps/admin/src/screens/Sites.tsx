@@ -18,7 +18,7 @@ import { Page } from "@/components/ui/page";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/states";
 import { Status } from "@/components/ui/status";
 import { api, ApiRequestError } from "@/lib/api";
-import { money, moneyWhole, plural } from "@/lib/format";
+import { money, moneyWhole } from "@/lib/format";
 import { keys, useSites, useStoreStatus } from "@/lib/queries";
 import { useDocumentTitle } from "@/lib/title";
 import { cn } from "@/lib/utils";
@@ -38,12 +38,10 @@ export function Sites() {
 		if (!open && add === 1) void navigate({ to: "/sites", search: {}, replace: true });
 	};
 	const sites = q.data?.sites ?? [];
-	const live = sites.filter((s) => !s.profile.paused).length;
 
 	return (
 		<Page
 			title="Sites"
-			subtitle={q.data && sites.length > 0 ? `${sites.length} ${plural(sites.length, "site", "sites")}, ${live} live` : undefined}
 			actions={
 				<Button variant="primary" size="sm" icon={Add01Icon} onClick={() => setAdding(true)}>
 					Add site
@@ -60,12 +58,10 @@ export function Sites() {
 				</Group>
 			) : sites.length === 0 ? (
 				<Group>
-					<EmptyState icon={Globe02Icon} title="No sites yet" action={<Button variant="primary" onClick={() => setAdding(true)}>Add site</Button>}>
-						Add a client's website and the engine starts learning it. Nothing publishes until you switch the site on.
-					</EmptyState>
+					<EmptyState icon={Globe02Icon} title="No sites yet" action={<Button variant="primary" onClick={() => setAdding(true)}>Add site</Button>} />
 				</Group>
 			) : (
-				<Group footer="New sites start paused. Each site's Overview has the switch to go live.">
+				<Group>
 					{sites.map((s) => (
 						<SiteRow key={s.id} site={s} />
 					))}
@@ -197,7 +193,6 @@ function AddSite({ open, onOpenChange, sites }: { open: boolean; onOpenChange: (
 					className="fixed left-1/2 top-1/2 z-[81] w-[min(calc(100vw-2rem),28rem)] -translate-x-1/2 -translate-y-1/2 rounded-sheet bg-elevated p-5 shadow-sheet outline-none transition-[opacity,scale] duration-200 ease-out data-[ending-style]:scale-[0.99] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 max-sm:top-auto max-sm:bottom-3 max-sm:translate-y-0"
 				>
 					<D.Title className="text-title text-foreground">Add a site</D.Title>
-					<D.Description className="mt-1 text-callout text-muted-foreground">The engine reads the site, then drafts a brand pack for you to check. The site starts paused, so nothing publishes yet.</D.Description>
 					<form className="mt-4" onSubmit={submit} noValidate>
 						<TextField
 							ref={inputRef}
@@ -225,7 +220,6 @@ function AddSite({ open, onOpenChange, sites }: { open: boolean; onOpenChange: (
 									</>
 								) : undefined
 							}
-							hint={domain && !error ? `It will be added as ${nameFrom(domain)} (${domain}). You can rename it in Settings.` : undefined}
 						/>
 						<div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 							<D.Close render={<Button variant="secondary">Cancel</Button>} />

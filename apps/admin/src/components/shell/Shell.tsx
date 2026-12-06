@@ -100,7 +100,7 @@ export function Shell() {
 	const active = currentKey(location.pathname, site?.slug);
 	const pages = useMemo<CommandTarget[]>(
 		() => [
-			...(site ? DESTINATIONS.map((d) => ({ label: d.label, detail: site.profile.name, icon: d.icon, go: () => void navigate({ to: `/sites/$slug${d.path}`, params: { slug: site.slug } }) })) : []),
+			...(site ? DESTINATIONS.map((d) => ({ label: d.label, icon: d.icon, go: () => void navigate({ to: `/sites/$slug${d.path}`, params: { slug: site.slug } }) })) : []),
 			{ label: "All sites", icon: Globe02Icon, go: () => void navigate({ to: "/sites" }) },
 			{ label: "Add site", icon: Add01Icon, go: () => void navigate({ to: "/sites", search: { add: 1 } as never }) },
 		],
@@ -323,7 +323,6 @@ function SitesList({ sites, current, collapsed }: { sites: Site[]; current: Site
 								{collapsed ? null : (
 									<>
 										<span className={cn("min-w-0 flex-1 truncate text-body", here ? "font-medium text-foreground" : "text-foreground/75")}>{s.profile.name}</span>
-										<span className="text-footnote text-muted-foreground">{live ? "Live" : "Paused"}</span>
 									</>
 								)}
 							</a>

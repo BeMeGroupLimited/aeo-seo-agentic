@@ -48,7 +48,7 @@ export function SiteSection({ work, set, errors }: SectionProps) {
 				<IconRow work={work} set={set} error={errors.icon} />
 				<TextRow label="Name" value={work.name} onChange={(v) => set({ ...work, name: v })} error={errors.name} inputProps={{ maxLength: 120 }} />
 				<TextRow label="Domain" value={work.domain} onChange={(v) => set({ ...work, domain: v.trim().toLowerCase() })} error={errors.domain} inputProps={{ spellCheck: false, autoComplete: "off", inputMode: "url", placeholder: "example.com" }} />
-				<TextRow label="Blog path" value={work.path} onChange={(v) => set({ ...work, path: v.trim() })} error={errors.path} inputProps={{ spellCheck: false, autoComplete: "off", placeholder: "/blog" }} hint={`Posts live at ${work.domain}${work.path}/…`} />
+				<TextRow label="Blog path" value={work.path} onChange={(v) => set({ ...work, path: v.trim() })} error={errors.path} inputProps={{ spellCheck: false, autoComplete: "off", placeholder: "/blog" }} />
 			</FormGroup>
 			<FormGroup title="How the site shows posts" id="site-hookup">
 				<SelectRow label="Framework" value={work.framework} onChange={(v) => set({ ...work, framework: v })} options={FRAMEWORKS.map((f) => ({ value: f, label: FRAMEWORK_LABEL[f] }))} error={errors.framework} />
@@ -102,7 +102,7 @@ function IconRow({ work, set, error }: { work: SiteProfile; set: (w: SiteProfile
 		} else setProblem(`${work.domain} doesn't serve an icon at /favicon.ico. Upload an image instead.`);
 	};
 	return (
-		<FieldRow label="Site icon" group align="start" error={problem ?? error} hint="Shown beside the site in the admin, not on the blog. Uploads are cropped to a square.">
+		<FieldRow label="Site icon" group align="start" error={problem ?? error}>
 			{({ describedBy }) => (
 				<div className="flex flex-wrap items-center gap-2">
 					<SiteAvatar name={work.name || "?"} icon={work.icon} size={32} className="me-1" />
@@ -151,7 +151,7 @@ export function LookSection({ site, work, set, errors }: SectionProps) {
 	return (
 		<>
 			<LookPreview profile={work} />
-			<FormGroup title="Colours" id="look-colours" footer="Text must stay readable on the background and the surface. The blog applies the same check.">
+			<FormGroup title="Colours" id="look-colours">
 				{COLOURS.map((c) => (
 					<ColourRow key={c.key} label={c.label} value={t.colours[c.key]} error={errors[`theme.colours.${c.key}`]} onChange={(v) => setTheme({ ...t, colours: { ...t.colours, [c.key]: v } })} />
 				))}
@@ -294,7 +294,7 @@ export function CtaSection({ work, set, errors }: SectionProps) {
 	const add = () => set({ ...work, callsToAction: [...ctas, { label: "", url: `https://${work.domain}/`, placement: "end" }] });
 	return (
 		<>
-			<FormGroup footer="The header button shows on every blog page, beside the site's own links.">
+			<FormGroup>
 				<SelectRow
 					label="Header button"
 					value={header && ids.includes(header) ? header : ""}
@@ -308,7 +308,6 @@ export function CtaSection({ work, set, errors }: SectionProps) {
 						<Icon icon={Megaphone01Icon} size={26} />
 					</span>
 					<p className="text-body font-semibold text-foreground">No calls to action yet</p>
-					<p className="mt-1 max-w-[40ch] text-callout text-muted-foreground">Posts end without a button until you add one. Point it at the page that matters most, like sign-up.</p>
 					<Button variant="primary" icon={Add01Icon} className="mt-4" onClick={add}>
 						Add call to action
 					</Button>
@@ -357,7 +356,7 @@ export function RulesSection({ work, set, errors }: SectionProps) {
 	const setGates = (next: Partial<SiteProfile["gates"]>) => set({ ...work, gates: { ...g, ...next } });
 	return (
 		<>
-			<FormGroup title="What posts may say" id="rules-say" footer="A post that breaks one of these is held for you instead of publishing.">
+			<FormGroup title="What posts may say" id="rules-say">
 				<ListRow label="Forbidden claims" items={work.forbiddenClaims} onChange={(v) => set({ ...work, forbiddenClaims: v })} errors={errors} path="forbiddenClaims" addLabel="Add a forbidden claim" multiline />
 				<ListRow label="Forbidden topics" items={work.forbiddenTopics} onChange={(v) => set({ ...work, forbiddenTopics: v })} errors={errors} path="forbiddenTopics" addLabel="Add a forbidden topic" multiline />
 				<ListRow label="Allowed outbound domains" items={work.allowedOutboundDomains} onChange={(v) => set({ ...work, allowedOutboundDomains: v.map((x) => x.toLowerCase()) })} errors={errors} path="allowedOutboundDomains" addLabel="Add a domain" placeholder="example.com" />
@@ -368,8 +367,8 @@ export function RulesSection({ work, set, errors }: SectionProps) {
 				<NumberRow label="Answer, fewest words" value={g.answerMinWords} onChange={(v) => setGates({ answerMinWords: v })} error={errors["gates.answerMinWords"]} min={1} max={500} />
 				<NumberRow label="Answer, most words" value={g.answerMaxWords} onChange={(v) => setGates({ answerMaxWords: v })} error={errors["gates.answerMaxWords"]} min={1} max={500} />
 				<NumberRow label="Links to the site" value={g.minInternalLinks} onChange={(v) => setGates({ minInternalLinks: v })} error={errors["gates.minInternalLinks"]} min={0} max={50} suffix="at least" />
-				<SwitchRow label="Check each claim with a model" detail="Confirms every claim against the knowledge it cites." checked={g.factsEntailment} onChange={(v) => setGates({ factsEntailment: v })} />
-				<SwitchRow label="Check rules with a model" detail="Catches forbidden claims worded differently." checked={g.rulesModelCheck} onChange={(v) => setGates({ rulesModelCheck: v })} />
+				<SwitchRow label="Check each claim with a model" checked={g.factsEntailment} onChange={(v) => setGates({ factsEntailment: v })} />
+				<SwitchRow label="Check rules with a model" checked={g.rulesModelCheck} onChange={(v) => setGates({ rulesModelCheck: v })} />
 			</FormGroup>
 		</>
 	);
@@ -391,7 +390,7 @@ export function LimitsSection({ site, work, set, errors }: SectionProps) {
 	const zones = ZONES.includes(work.timeZone) ? ZONES : [work.timeZone, ...ZONES];
 	return (
 		<>
-			<FormGroup footer="Model calls stop for the rest of the month once the budget is reached.">
+			<FormGroup>
 				<SelectRow label="Time zone" value={work.timeZone} onChange={(v) => set({ ...work, timeZone: v })} options={zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} error={errors.timeZone} />
 				<NumberRow label="Posts a day" value={work.dailyCap} onChange={(v) => set({ ...work, dailyCap: v })} error={errors.dailyCap} min={0} max={50} suffix="at most" />
 				<NumberRow label="Monthly budget" value={work.monthlyBudgetUsd} onChange={(v) => set({ ...work, monthlyBudgetUsd: v })} error={errors.monthlyBudgetUsd} min={0} max={10000} step={10} suffix="US dollars" />
@@ -403,7 +402,7 @@ export function LimitsSection({ site, work, set, errors }: SectionProps) {
 				) : jobs.error ? (
 					<ErrorState what="the schedule" onRetry={() => jobs.refetch()} retrying={jobs.isFetching} />
 				) : scheduled.length === 0 ? (
-					<p className="px-3.5 py-3 text-callout text-muted-foreground">No jobs run on a schedule. Each one runs when started.</p>
+					<p className="px-3.5 py-3 text-callout text-muted-foreground">No scheduled jobs.</p>
 				) : (
 					<dl>
 						{scheduled.map((j) => (
@@ -432,7 +431,7 @@ export function RepoSection({ site, work, set, errors }: SectionProps) {
 	const connected = site.profile.repo.connected;
 	return (
 		<>
-			<FormGroup footer="Read-only. Posts only describe features the code shows, so a site with a repository can't go live until it's connected and read once.">
+			<FormGroup>
 				<ValueRow label="Status">
 					<Status tone={connected ? "success" : "neutral"}>{connected ? "Connected" : "Not connected"}</Status>
 					{connected && site.profile.repo.url ? <span className="ms-2.5 text-callout">{site.profile.repo.url.replace(/^https:\/\/github\.com\//, "")}</span> : null}
@@ -444,7 +443,7 @@ export function RepoSection({ site, work, set, errors }: SectionProps) {
 				{r.provider === "local" ? <TextRow label="Checkout path" value={r.path ?? ""} onChange={(v) => set({ ...work, repo: { ...r, path: v || null } })} error={errors["repo.path"]} inputProps={{ spellCheck: false, autoComplete: "off", placeholder: "/repos/site" }} /> : null}
 			</FormGroup>
 			{r.provider === "github" ? (
-				<FormGroup title="Access" id="repo-access" footer="Add the webhook to the repository on GitHub, with the same secret, so the engine reads the code again on every merge.">
+				<FormGroup title="Access" id="repo-access" footer="Add this webhook to the repository on GitHub with the same secret.">
 					<SecretRow site={site} kind="github-token" label="Read-only token" />
 					<SecretRow site={site} kind="github-webhook" label="Webhook secret" />
 					<FieldRow label="Webhook address">{() => <CopyLine text={webhookUrl} label="Copy the webhook address" />}</FieldRow>
@@ -458,7 +457,7 @@ export function RepoSection({ site, work, set, errors }: SectionProps) {
 
 export function NotificationsSection({ site }: { site: Site }) {
 	return (
-		<FormGroup footer="The engine posts there when a new batch of keywords is ready to review.">
+		<FormGroup>
 			<SecretRow site={site} kind="slack-webhook" label="Slack webhook" placeholder="https://hooks.slack.com/services/…" />
 		</FormGroup>
 	);
@@ -564,7 +563,7 @@ function SecretRow({ site, kind, label, placeholder }: { site: Site; kind: strin
 								}
 							}}
 						/>
-						{error ? <FieldError id={`${id}-err`}>{error}</FieldError> : <p className="mt-1.5 text-footnote text-muted-foreground">Stored encrypted. It's never shown again, here or anywhere.</p>}
+						{error ? <FieldError id={`${id}-err`}>{error}</FieldError> : null}
 					</div>
 					<Button type="submit" variant="primary" busy={busy}>
 						Save

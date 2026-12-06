@@ -36,7 +36,7 @@ export function BrandPack() {
 	if (!site)
 		return (
 			<Page title="Brand pack">
-				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist">Pick another site from the switcher.</EmptyState>}
+				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist" />}
 			</Page>
 		);
 	return <BrandPackScreen key={site.id} site={site} />;
@@ -239,7 +239,7 @@ function BrandPackScreen({ site }: { site: Site }) {
 				<div className="min-w-0 space-y-8">
 					<AnimatePresence initial={false}>{offered ? <Offer key="offer" offered={offered} onAdd={addToRules} onDismiss={() => setOffered(null)} /> : null}</AnimatePresence>
 
-					<Group title={<SectionTitle id="bp-positioning">Positioning</SectionTitle>} footer="What the site is, in a paragraph. Writers start every post from this.">
+					<Group title={<SectionTitle id="bp-positioning">Positioning</SectionTitle>}>
 						<div className="px-4 py-3">
 							<label htmlFor="bp-positioning-text" className="sr-only">
 								What the site is
@@ -285,7 +285,7 @@ function BrandPackScreen({ site }: { site: Site }) {
 						</div>
 					</div>
 
-					<Group title={<SectionTitle id="bp-claims" count={work.approvedClaims.length}>Claims</SectionTitle>} footer="Writers may state these as fact. Each keeps the pages or files it came from.">
+					<Group title={<SectionTitle id="bp-claims" count={work.approvedClaims.length}>Claims</SectionTitle>}>
 						<Claims claims={work.approvedClaims} onChange={(v) => set("approvedClaims", v)} errors={errors} />
 					</Group>
 
@@ -298,7 +298,7 @@ function BrandPackScreen({ site }: { site: Site }) {
 						<Group title={<span className="text-callout font-semibold text-muted-foreground">Forbidden claims</span>}>
 							<ListEditor label="Forbidden claims" items={work.suggestedForbiddenClaims} onChange={(v) => set("suggestedForbiddenClaims", v)} errors={errors} path="suggestedForbiddenClaims" addLabel="Add a forbidden claim" />
 						</Group>
-						<Group title={<span className="text-callout font-semibold text-muted-foreground">Forbidden topics</span>} footer="When you approve, these are offered to Settings, Rules. Nothing is applied without you.">
+						<Group title={<span className="text-callout font-semibold text-muted-foreground">Forbidden topics</span>}>
 							<ListEditor label="Forbidden topics" items={work.suggestedForbiddenTopics} onChange={(v) => set("suggestedForbiddenTopics", v)} errors={errors} path="suggestedForbiddenTopics" addLabel="Add a forbidden topic" />
 						</Group>
 					</div>
@@ -528,7 +528,7 @@ function NoPack({ site }: { site: Site }) {
 						setBusy(true);
 						try {
 							await api.runJob(site.id, "brand-pack");
-							notify("Drafting the brand pack. It shows here when it's ready.");
+							notify("Drafting the brand pack.");
 							void qc.invalidateQueries({ queryKey: keys.runs(site.id) });
 							void qc.invalidateQueries({ queryKey: keys.knowledgeStatus(site.id) });
 						} catch {
@@ -541,8 +541,6 @@ function NoPack({ site }: { site: Site }) {
 					Draft brand pack
 				</Button>
 			}
-		>
-			The engine drafts one from the website and the code. You correct it, then approve it.
-		</EmptyState>
+		/>
 	);
 }

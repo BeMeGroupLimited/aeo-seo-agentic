@@ -42,7 +42,6 @@ export function PostEditor({ draft, onChange, errors }: { draft: Draft; onChange
 					autoComplete="off"
 					onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
 					error={errors["draft.slug"]}
-					hint="Lowercase words joined by hyphens."
 				/>
 				<TextArea
 					label="Answer"

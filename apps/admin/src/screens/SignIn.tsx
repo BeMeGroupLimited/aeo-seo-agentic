@@ -138,9 +138,6 @@ function SignInForm({ next }: { next: string }) {
 					<h1 data-enter className="mt-4 text-center font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">
 					Sign in to KDI
 					</h1>
-					<p data-enter className="mx-auto mt-1.5 max-w-[32ch] text-center text-body text-muted-foreground">
-						Use your work email and the code from your authenticator app.
-					</p>
 
 					<div data-enter className="mt-6">
 						<TextField
@@ -165,7 +162,7 @@ function SignInForm({ next }: { next: string }) {
 
 					<div data-enter ref={codeRow} className="mt-4">
 					<label htmlFor="code" className="mb-1.5 block text-callout font-medium text-foreground">
-							Verification code
+							Authenticator code
 						</label>
 						<OTPField.Root
 							id="code"

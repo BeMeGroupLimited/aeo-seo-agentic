@@ -44,7 +44,7 @@ export function Knowledge() {
 	if (!site)
 		return (
 			<Page title="Knowledge">
-				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist">Pick another site from the switcher.</EmptyState>}
+				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist" />}
 			</Page>
 		);
 	return <KnowledgeScreen key={site.id} site={site} />;
@@ -161,7 +161,7 @@ function KnowledgeScreen({ site }: { site: Site }) {
 			? null
 			: q
 				? `${total} ${plural(total, "match", "matches")} for “${q}”${filter === "all" ? "" : ` in ${SOURCE_META[filter].label}`}`
-				: `${total} in ${filter === "all" ? "all sources" : SOURCE_META[filter].label}`;
+				: null;
 
 	const listColumn = (
 		<>
@@ -169,8 +169,9 @@ function KnowledgeScreen({ site }: { site: Site }) {
 				<BrandPackRow site={site} pack={pack.data?.brandPack ?? null} loading={pack.isPending} />
 				<SearchField value={search} onChange={setSearch} />
 				<SourceList status={status.data} statusError={Boolean(status.error)} filter={filter} onFilter={(f) => setSearchParams({ source: f })} />
-				<p className="text-footnote text-muted-foreground tabular" aria-live="polite">
-					{countLine ?? " "}
+				{/* Only a search shows a count; the source pills already carry theirs. Kept mounted so results are announced. */}
+				<p className={cn("text-footnote text-muted-foreground tabular", !countLine && "sr-only")} aria-live="polite">
+					{countLine ?? ""}
 				</p>
 			</div>
 			<div className={cn("transition-opacity duration-150", list.isPlaceholderData && "opacity-60")}>
@@ -211,7 +212,6 @@ function KnowledgeScreen({ site }: { site: Site }) {
 	return (
 		<Page
 			title="Knowledge"
-			subtitle={<span className="max-xl:hidden">Trust or fix what the engine knows.</span>}
 			flush
 			actions={
 				<>
@@ -224,7 +224,6 @@ function KnowledgeScreen({ site }: { site: Site }) {
 		>
 			<SplitView
 				listLabel="Knowledge list"
-				detailLabel="Entry"
 				list={listColumn}
 				detail={
 					selected ? (
@@ -284,13 +283,6 @@ function freshness(r: Run | null, fallback: string): { text: string; tone?: "dan
 function SourceList({ status, statusError, filter, onFilter }: { status: KnowledgeStatusResponse | undefined; statusError: boolean; filter: Filter; onFilter: (f: Filter) => void }) {
 	const counts = status?.counts;
 	const all = counts ? counts.human + counts.code + counts.crawl + counts.agent : undefined;
-	const lines: Record<Filter, { text: string; tone?: "danger"; title?: string }> = {
-		all: status?.pendingEmbeddings ? { text: `${status.pendingEmbeddings} still being indexed` } : { text: "Ranked by trust, top to bottom" },
-		human: { text: "Outranks everything" },
-		code: status ? freshness(status.lastCodeRead, status.repo.connected ? "Not read yet" : "No repository connected") : { text: "" },
-		crawl: status ? freshness(status.lastCrawl, "Not read yet") : { text: "" },
-		agent: { text: "Not used as evidence" },
-	};
 	return (
 		<div>
 			<div role="group" aria-label="Filter by source" className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:gap-y-1 lg:overflow-visible lg:px-0">
@@ -298,14 +290,12 @@ function SourceList({ status, statusError, filter, onFilter }: { status: Knowled
 					const m = SOURCE_META[f];
 					const n = f === "all" ? all : counts?.[f];
 					const on = filter === f;
-					const line = lines[f];
 					return (
 						<button
 							key={f}
 							type="button"
 							aria-pressed={on}
-							aria-label={`${m.label}${n !== undefined ? `, ${n}` : ""}. ${line.text}`}
-							title={line.title ?? line.text}
+							aria-label={`${m.label}${n !== undefined ? `, ${n}` : ""}`}
 							onClick={() => onFilter(f)}
 							className={cn(
 								"flex h-7 shrink-0 items-center gap-1.5 rounded-lg ps-1.5 pe-2 text-callout outline-none transition-colors duration-100 pointer-coarse:h-9",
@@ -319,16 +309,7 @@ function SourceList({ status, statusError, filter, onFilter }: { status: Knowled
 					);
 				})}
 			</div>
-			<p className="mt-1.5 truncate text-footnote text-muted-foreground">
-				{(["crawl", "code"] as const).map((f, i) => (
-					<span key={f} className={lines[f].tone === "danger" ? "text-danger" : undefined} title={lines[f].title}>
-						{i > 0 ? " · " : ""}
-						{SOURCE_META[f].label}: {lines[f].text.charAt(0).toLowerCase() + lines[f].text.slice(1)}
-					</span>
-				))}
-				{status?.pendingEmbeddings ? ` · ${status.pendingEmbeddings} indexing` : null}
-			</p>
-			{statusError ? <p className="mt-1 text-footnote text-danger">Couldn't load the source counts. The list still works.</p> : null}
+			{statusError ? <p className="mt-1 text-footnote text-danger">Couldn't load the source counts.</p> : null}
 		</div>
 	);
 }
@@ -341,7 +322,7 @@ function ReadAgainMenu({ site, status }: { site: Site; status: KnowledgeStatusRe
 	const run = async (job: "crawl" | "code-read") => {
 		try {
 			await api.runJob(site.id, job);
-			notify(`${jobLabel(job)} started. New knowledge shows here when it finishes.`);
+			notify(`${jobLabel(job)} started.`);
 			void qc.invalidateQueries({ queryKey: keys.knowledgeStatus(site.id) });
 			void qc.invalidateQueries({ queryKey: keys.runs(site.id) });
 		} catch (err) {
@@ -365,7 +346,7 @@ function ReadAgainMenu({ site, status }: { site: Site; status: KnowledgeStatusRe
 						Read the code
 					</MenuItem>
 				) : (
-					<MenuItem icon={Settings02Icon} detail="Needed before the code can be read" onClick={() => void navigate({ to: "/sites/$slug/settings/$section", params: { slug: site.slug, section: "repository" } })}>
+					<MenuItem icon={Settings02Icon} onClick={() => void navigate({ to: "/sites/$slug/settings/$section", params: { slug: site.slug, section: "repository" } })}>
 						Connect the repository
 					</MenuItem>
 				)}
@@ -527,12 +508,6 @@ function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChu
 	const title = c.source === "human" && typeof c.meta.title === "string" ? c.meta.title : null;
 	const isNote = c.source === "human" && c.sourceRef === "note";
 	const read = c.source === "crawl" ? status?.lastCrawl : c.source === "code" ? status?.lastCodeRead : null;
-	const trust: Record<KnowledgeChunk["source"], string> = {
-		human: "Outranks every other source",
-		code: "Second in trust, after your notes",
-		crawl: "Third in trust, after notes and code",
-		agent: "Kept for context, never evidence",
-	};
 	const rows: { term: string; value: ReactNode }[] = [];
 	if (ref)
 		rows.push({
@@ -555,8 +530,9 @@ function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChu
 		const f = freshness(read, "");
 		rows.push({ term: c.source === "code" ? "Code last read" : "Site last read", value: <span className={f.tone === "danger" ? "text-danger" : undefined}>{f.text}</span> });
 	}
-	rows.push({ term: "Evidence", value: c.evidential ? "Can support claims in posts" : <Status>Not used as evidence</Status> });
-	rows.push({ term: "Search", value: c.embedded ? "Indexed" : "Still being indexed" });
+	// Only the exceptions: evidence and indexing are the norm, so they show when they aren't true.
+	if (!c.evidential) rows.push({ term: "Evidence", value: <Status>Not used as evidence</Status> });
+	if (!c.embedded) rows.push({ term: "Search", value: "Still being indexed" });
 
 	return (
 		<article aria-label="Selected knowledge" className="max-w-[46rem] px-8 pb-16 pt-6">
@@ -564,7 +540,6 @@ function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChu
 				<Tile icon={m.icon} tint={m.tint} size="md" />
 				<div className="min-w-0 flex-1">
 					<p className="text-callout font-medium text-foreground">{m.label}</p>
-					<p className="text-footnote text-muted-foreground">{trust[c.source]}</p>
 				</div>
 				{isNote ? (
 					<div className="flex shrink-0 gap-2">
@@ -596,20 +571,16 @@ function ChunkDetail({ c, q, site, status, onEdit, onDelete }: { c: KnowledgeChu
 function EmptyList({ q, filter, site, onClear, onAddNote }: { q: string; filter: Filter; site: Site; onClear: () => void; onAddNote: () => void }) {
 	if (q)
 		return (
-			<EmptyState icon={Search01Icon} title={`No results for “${q}”`} action={<Button onClick={onClear}>Clear search</Button>}>
-				Try a shorter word, or search every source.
-			</EmptyState>
+			<EmptyState icon={Search01Icon} title={`No results for “${q}”`} action={<Button onClick={onClear}>Clear search</Button>} />
 		);
-	const text: Record<Filter, { title: string; body: string }> = {
-		all: { title: "Nothing learned yet", body: `A crawl reads ${site.profile.domain} and fills this in.` },
-		human: { title: "No notes yet", body: "Notes you add outrank everything the engine reads." },
-		code: { title: "Nothing from the code yet", body: "Connect the repository, then read the code." },
-		crawl: { title: "Nothing from the website yet", body: `Crawl ${site.profile.domain} to read it.` },
-		agent: { title: "No agent learnings yet", body: "They're kept apart and never used as evidence." },
+	const title: Record<Filter, string> = {
+		all: "Nothing learned yet",
+		human: "No notes yet",
+		code: "Nothing from the code yet",
+		crawl: "Nothing from the website yet",
+		agent: "No agent learnings yet",
 	};
 	return (
-		<EmptyState icon={SOURCE_META[filter].icon} title={text[filter].title} action={filter === "human" || filter === "all" ? <Button variant={filter === "human" ? "primary" : "secondary"} icon={Add01Icon} onClick={onAddNote}>Add note</Button> : undefined}>
-			{text[filter].body}
-		</EmptyState>
+		<EmptyState icon={SOURCE_META[filter].icon} title={title[filter]} action={filter === "human" || filter === "all" ? <Button variant={filter === "human" ? "primary" : "secondary"} icon={Add01Icon} onClick={onAddNote}>Add note</Button> : undefined} />
 	);
 }

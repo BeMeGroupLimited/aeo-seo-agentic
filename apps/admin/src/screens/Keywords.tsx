@@ -50,7 +50,7 @@ export function Keywords() {
 	if (!site)
 		return (
 			<Page title="Keywords">
-				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist">Choose another site from the switcher.</EmptyState>}
+				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist" />}
 			</Page>
 		);
 	return <KeywordsScreen key={site.id} site={site} />;
@@ -353,8 +353,6 @@ function KeywordsScreen({ site }: { site: Site }) {
 								</Button>
 							</span>
 						</div>
-					) : rows.length > 0 ? (
-						<span className="text-footnote text-muted-foreground">{tab === "review" ? "Ranked by score" : tab === "backlog" ? "In the order the writer takes them" : "Most recent first"}</span>
 					) : null}
 					{touch && rows.length > 0 ? (
 						<Button
@@ -429,7 +427,6 @@ function KeywordsScreen({ site }: { site: Site }) {
 		>
 			<SplitView
 				listLabel={tabDef.label}
-				detailLabel="Keyword"
 				list={listColumn}
 				detail={
 					shown ? (
@@ -466,19 +463,13 @@ function EmptyTab({ tab, onResearch, researching }: { tab: KeywordTab; onResearc
 						Run research
 					</Button>
 				}
-			>
-				New keywords arrive after each weekly research run, or when you run it now.
-			</EmptyState>
+			/>
 		);
 	if (tab === "backlog")
 		return (
-			<EmptyState icon={Search01Icon} title="The backlog is empty">
-				Approve keywords in To review and they wait here until the writer takes them.
-			</EmptyState>
+			<EmptyState icon={Search01Icon} title="The backlog is empty" />
 		);
 	return (
-		<EmptyState icon={Search01Icon} title="No rejected keywords">
-			Keywords you reject stay here, so research never suggests them again.
-		</EmptyState>
+		<EmptyState icon={Search01Icon} title="No rejected keywords" />
 	);
 }

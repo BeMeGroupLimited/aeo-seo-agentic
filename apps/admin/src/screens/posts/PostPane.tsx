@@ -41,7 +41,7 @@ export function PostPane({ site, postId }: { site: Site; postId: string }) {
 		);
 	if (q.error)
 		return q.error instanceof ApiRequestError && q.error.status === 404 ? (
-			<EmptyState title="This post doesn't exist">It may have been dropped, or the link is from another site.</EmptyState>
+			<EmptyState title="This post doesn't exist" />
 		) : (
 			<ErrorState what="this post" onRetry={() => q.refetch()} retrying={q.isFetching} />
 		);
@@ -123,7 +123,8 @@ export function PostPane({ site, postId }: { site: Site; postId: string }) {
 				<ChecksList siteId={site.id} checks={detail.checks} failing={detail.failing} state={post.state} />
 				<section aria-labelledby="pane-preview-title">
 					<div className="mb-2 flex min-h-6 items-baseline justify-between gap-3">
-						<h3 id="pane-preview-title" className="text-callout font-semibold text-foreground">
+						{/* The preview explains itself; the heading stays for screen readers. */}
+						<h3 id="pane-preview-title" className="sr-only">
 							Reader preview
 						</h3>
 						{url && post.url ? (
@@ -136,7 +137,7 @@ export function PostPane({ site, postId }: { site: Site; postId: string }) {
 						<PostPreview draft={detail.draft} site={site} />
 					) : (
 						<div className="surface">
-							<EmptyState title="No draft yet">{detail.brief ? `The writer has a brief (“${detail.brief.workingTitle}”) and writes it next.` : "The writer hasn't started this post yet."}</EmptyState>
+							<EmptyState title="No draft yet" />
 						</div>
 					)}
 				</section>

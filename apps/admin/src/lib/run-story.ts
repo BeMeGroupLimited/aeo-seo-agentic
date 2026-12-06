@@ -55,7 +55,7 @@ export function describeRun(run: Run, titleOf: (postId: string) => string | unde
 		}
 		case "check-and-publish": {
 			const failed = failingGates(out);
-			if (out.state === "published") return { text: `Published ${titled(out, titleOf)}, all checks passed`, postId };
+			if (out.state === "published") return { text: `Published ${titled(out, titleOf)}`, postId };
 			if (out.state === "held" || failed.length)
 				return { text: `Held ${titled(out, titleOf)}: ${list(failed.map((g) => GATE_LABEL[g] ?? g))} failed`, postId, tone: "warning" };
 			if (postId) return { text: `Checked ${titled(out, titleOf)}`, postId };

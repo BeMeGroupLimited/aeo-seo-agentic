@@ -14,9 +14,7 @@ export function NotFound() {
 						Go to your sites
 					</Link>
 				}
-			>
-				The link may be old, or the site it belonged to was removed.
-			</EmptyState>
+			/>
 		</main>
 	);
 }

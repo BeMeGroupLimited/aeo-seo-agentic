@@ -54,7 +54,7 @@ export function Settings() {
 						<ErrorState what="this site's settings" onRetry={() => sites.refetch()} retrying={sites.isFetching} />
 					</div>
 				) : (
-					<EmptyState title="This site doesn't exist">Pick another site from the switcher in the sidebar.</EmptyState>
+					<EmptyState title="This site doesn't exist" />
 				)}
 			</Page>
 		);
@@ -146,7 +146,6 @@ function SectionList({ site, current, errors, work }: { site: Site; current: Sec
 								params={{ slug: site.slug, section: s.id }}
 								replace
 								aria-current={active ? "page" : undefined}
-								title={summary[s.id]}
 								className={cn(
 									"flex h-8 items-center gap-2 rounded-lg px-2 text-callout text-foreground outline-none transition-colors duration-100 pointer-coarse:h-11",
 									active ? "bg-fill-hover font-medium" : "hover:bg-fill",

@@ -43,7 +43,7 @@ export function PostPage() {
 	if (!site)
 		return (
 			<Page title="Post">
-				<EmptyState title="This site doesn't exist">Pick another site from the switcher.</EmptyState>
+				<EmptyState title="This site doesn't exist" />
 			</Page>
 		);
 	return <PostScreen key={postId} site={site} postId={postId} />;
@@ -172,7 +172,7 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 		return (
 			<Page title="Post" back={back}>
 				{q.error instanceof ApiRequestError && q.error.status === 404 ? (
-					<EmptyState title="This post doesn't exist">It may have been dropped, or the link is from another site.</EmptyState>
+					<EmptyState title="This post doesn't exist" />
 				) : (
 					<ErrorState what="this post" onRetry={() => q.refetch()} retrying={q.isFetching} />
 				)}
@@ -247,7 +247,8 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 			<div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
 				<div className="min-w-0 max-xl:order-2">
 					<div className="mb-2 flex min-h-6 items-end justify-between gap-3 px-0.5">
-						<h2 className="text-callout font-semibold text-foreground">{editing ? "Edit the draft" : "Reader preview"}</h2>
+						{/* The preview and the editor explain themselves; the heading stays for screen readers. */}
+						<h2 className="sr-only">{editing ? "Edit the draft" : "Reader preview"}</h2>
 						{!editing && url && post.url ? (
 							<a href={url} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate text-footnote text-link hover:underline max-sm:hidden">
 								{post.url.replace(/^https:\/\//, "")}
@@ -260,7 +261,7 @@ function PostScreen({ site, postId }: { site: Site; postId: string }) {
 						<PostPreview draft={detail.draft} site={site} />
 					) : (
 						<div className="surface">
-							<EmptyState title="No draft yet">{detail.brief ? `The writer has a brief (“${detail.brief.workingTitle}”) and writes it next.` : "The writer hasn't started this post yet."}</EmptyState>
+							<EmptyState title="No draft yet" />
 						</div>
 					)}
 				</div>

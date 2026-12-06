@@ -64,8 +64,7 @@ export function NoteSheet({ site, state, onClose, onSaved }: { site: Site; state
 			}
 		>
 			<form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5 pt-1">
-				<p className="text-callout text-muted-foreground">Notes are the highest-trust knowledge. Writers treat them as fact, ahead of the code and the website.</p>
-				<TextField label="Title" hint="Optional" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Refund policy" />
+				<TextField label="Title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Refund policy" />
 				<div>
 					<TextArea
 						ref={textRef}

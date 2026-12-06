@@ -73,9 +73,10 @@ One edge per level, never a new one per component (owner 2026-12-06: "better ali
 1. **Motion follows frequency.** Approving keywords, moving through the held queue and typing do not animate. Sheets, menus, the toast and travelling indicators use critically damped springs (bounce 0, `src/lib/motion.ts`). Numbers and the budget ring draw in once per visit (GSAP). Reduced motion is honoured everywhere.
 2. **Undo over confirmation.** Reversible actions act at once and offer Undo in the toast. Only what can't be undone, or what reaches the public, gets a confirmation dialog.
 3. **Every state designed.** Empty, loading (skeleton rows shaped like the data), error (what failed and a retry) and long-content states ship with the screen, at 1440 and 390, light and dark.
-4. **Plain, specific copy.** Buttons start with a verb. Errors say how to fix the problem, next to the field. Use the glossary terms from `docs/spec.md`.
-5. **Accessible by default.** WCAG AA contrast, a visible focus ring, full keyboard use, 44px touch targets on coarse pointers, and `prefers-reduced-transparency` and `prefers-contrast` handled.
-6. **Phones are first-class.** A hairline tab bar for the four main destinations, with More for the rest. Side panes become bottom sheets.
+4. **Less is more** (Jakub Krehel, "Less is more, more or less"; owner, 2026-12-06): no secondary labels, descriptions, hints, eyebrows or summary lines that repeat what the layout already shows. Let the layout do the explaining. Keep data, real states, error messages that say how to fix a problem, and the labels a control needs. Empty states are a title and the one action.
+5. **Plain, specific copy.** Buttons start with a verb. Errors say how to fix the problem, next to the field. Use the glossary terms from `docs/spec.md`.
+6. **Accessible by default.** WCAG AA contrast, a visible focus ring, full keyboard use, 44px touch targets on coarse pointers, and `prefers-reduced-transparency` and `prefers-contrast` handled.
+7. **Phones are first-class.** A hairline tab bar for the four main destinations, with More for the rest. Side panes become bottom sheets.
 
 ## Process for each screen
 

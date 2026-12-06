@@ -55,7 +55,7 @@ export function Posts() {
 	if (!site)
 		return (
 			<Page title="Posts">
-				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist">Pick another site from the switcher.</EmptyState>}
+				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist" />}
 			</Page>
 		);
 	return <PostsScreen key={site.id} site={site} />;
@@ -155,9 +155,6 @@ function PostsScreen({ site }: { site: Site }) {
 				<div className="max-w-full overflow-x-auto [scrollbar-width:none]">
 					<Segmented<TabId> size={narrow ? "sm" : "md"} label="Post state" value={tab} onChange={setTab} segments={TAB_IDS.map((id) => ({ value: id, label: TAB_LABEL[id], count: counts(id) }))} />
 				</div>
-				{q.data ? (
-					<p className="mt-2 text-footnote text-muted-foreground">{heldCount ? `${heldCount} held for you · ${byTab.live.length} live` : `Nothing held · ${byTab.live.length} live`}</p>
-				) : null}
 			</div>
 			<div className="px-2 py-1.5">
 				{q.isPending ? (
@@ -200,7 +197,6 @@ function PostsScreen({ site }: { site: Site }) {
 		<Page title="Posts" flush actions={<ShortcutsButton onClick={() => setShortcutsOpen(true)} />}>
 			<SplitView
 				listLabel={TAB_LABEL[tab]}
-				detailLabel="Post"
 				list={listColumn}
 				detail={shown ? <PostPane key={shown.id} site={site} postId={shown.id} /> : <SplitPlaceholder>{q.isPending ? null : "Choose a post to see it here."}</SplitPlaceholder>}
 			/>
@@ -307,25 +303,22 @@ function PostRow({
 }
 
 function EmptyTab({ tab, site }: { tab: TabId; site: Site }) {
-	const content: Record<TabId, { icon: typeof InboxCheckIcon; title: string; body: ReactNode; action?: ReactNode }> = {
-		held: { icon: InboxCheckIcon, title: "Nothing is held", body: "Drafts that fail a check wait here for you to fix and release." },
-		live: { icon: News01Icon, title: "Nothing is live yet", body: `Posts appear here once they publish to ${site.profile.domain}${site.profile.path}.` },
+	const content: Record<TabId, { icon: typeof InboxCheckIcon; title: string; action?: ReactNode }> = {
+		held: { icon: InboxCheckIcon, title: "Nothing is held" },
+		live: { icon: News01Icon, title: "Nothing is live yet" },
 		progress: {
 			icon: PencilEdit02Icon,
 			title: "The writer is between posts",
-			body: "It takes the next approved keyword each day.",
 			action: (
 				<Link to="/sites/$slug/keywords" params={{ slug: site.slug }} search={{ tab: "backlog" } as never} className={buttonClass("secondary")}>
 					See the backlog
 				</Link>
 			),
 		},
-		off: { icon: Archive02Icon, title: "Nothing has come down", body: "Unpublished and dropped posts are listed here." },
+		off: { icon: Archive02Icon, title: "Nothing has come down" },
 	};
 	const c = content[tab];
 	return (
-		<EmptyState icon={c.icon} title={c.title} action={c.action}>
-			{c.body}
-		</EmptyState>
+		<EmptyState icon={c.icon} title={c.title} action={c.action} />
 	);
 }

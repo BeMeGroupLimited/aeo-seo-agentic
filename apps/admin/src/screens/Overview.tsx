@@ -26,7 +26,7 @@ import { ago, fullDate, jobLabel, money, moneyWhole, monthName, plural, runStatu
 import { keys, runsRefetchInterval, useCurrentSite, useKeywordCounts, useKeywords, useKnowledgeStatus, usePosts, useStoreStatus } from "@/lib/queries";
 import { useDocumentTitle } from "@/lib/title";
 import { cn } from "@/lib/utils";
-import { duration, runErrorText, TRIGGER_WORD } from "@/lib/words";
+import { duration, runErrorText } from "@/lib/words";
 import { describeRun, when } from "@/lib/run-story";
 import { jobGlyph } from "@/lib/glyphs";
 
@@ -70,7 +70,6 @@ function OverviewScreen({ site }: { site: Site }) {
 						{site.profile.domain}
 						{site.profile.path}
 					</a>
-					<BlogWord site={site} />
 				</>
 			}
 			actions={
@@ -148,7 +147,6 @@ function PublishingControl({ site, onBlocked }: { site: Site; onBlocked: (b: Set
 	};
 	return (
 		<div className="flex items-center gap-2">
-			<Status tone={paused ? "neutral" : "success"}>{paused ? "Paused" : "Live"}</Status>
 			<Button size="md" variant={paused ? "primary" : "secondary"} busy={busy} onClick={() => void press()}>
 				{paused ? "Go live" : "Pause"}
 			</Button>
@@ -235,14 +233,6 @@ function RunJobMenu({ site }: { site: Site }) {
 	);
 }
 
-/** "Blog connected" after the domain; quiet unless something is wrong (then BlogNotice explains). */
-function BlogWord({ site }: { site: Site }) {
-	const q = useStoreStatus(site.id);
-	if (!q.data) return null;
-	if (q.data.status === "connected") return <Status tone="success">Blog connected</Status>;
-	if (q.data.status === "unreachable") return <Status tone="danger">Blog unreachable</Status>;
-	return <Status>Blog not set up</Status>;
-}
 
 /** One plain notice when the blog store isn't usable, with the exact fix. */
 function BlogNotice({ site }: { site: Site }) {
@@ -252,7 +242,7 @@ function BlogNotice({ site }: { site: Site }) {
 		return (
 			<div className="surface px-4 py-3.5">
 				<p className="text-body font-semibold text-foreground">Set up the blog before posts can publish</p>
-				<p className="mb-2.5 mt-0.5 text-callout text-muted-foreground">Run this once in the engine's checkout:</p>
+				<div className="mt-2.5" />
 				<CopyLine text={`pnpm site:provision ${site.profile.domain}`} label="Copy the command" />
 			</div>
 		);
@@ -283,9 +273,8 @@ function Onboarding({ site }: { site: Site }) {
 		...(site.profile.repo.provider !== "none" || s.lastCodeRead ? [{ key: "code-read", label: "Read the code", run: s.lastCodeRead, done: s.lastCodeRead?.status === "succeeded" }] : []),
 		{ key: "brand-pack", label: "Draft the brand pack", run: s.lastBrandPack, done: s.brandPack === "draft" },
 	];
-	const done = steps.filter((x) => x.done).length;
 	return (
-		<Group title={`Getting to know ${site.profile.name}`} titleId="onboarding-title" footer={`${done} of ${steps.length} done. Each step shows here as it finishes.`}>
+		<Group title={`Getting to know ${site.profile.name}`} titleId="onboarding-title">
 			{steps.map((st, i) => (
 				<OnboardingStep key={st.key} index={i + 1} label={st.label} run={st.run} done={st.done} />
 			))}
@@ -333,10 +322,8 @@ function NextStep({ site }: { site: Site }) {
 	const qc = useQueryClient();
 	if (!counts || posts.isPending)
 		return (
-			<section aria-label="Up next" aria-busy="true" className="shell">
-				<div className="flex h-10 items-center px-4">
-					<div className="skeleton h-3.5 w-16" />
-				</div>
+			<section aria-label="Up next" aria-busy="true" className="shell pt-1.5">
+
 				<div className="surface px-4 py-5">
 					<div className="skeleton h-8 w-56" />
 					<div className="skeleton mt-3 h-3.5 w-72" />
@@ -348,14 +335,12 @@ function NextStep({ site }: { site: Site }) {
 
 	let figure: number;
 	let label: string;
-	let why: string;
 	let tint: Tint;
 	let icon = Search01Icon;
 	let action: ReactNode;
 	if (pack === "draft") {
 		figure = 1;
 		label = "brand pack to approve";
-		why = "Posts are written from it. Check the facts and the voice, then approve.";
 		tint = "indigo";
 		icon = BookOpen01Icon;
 		action = (
@@ -366,7 +351,6 @@ function NextStep({ site }: { site: Site }) {
 	} else if (held > 0) {
 		figure = held;
 		label = plural(held, "post held by a check", "posts held by a check");
-		why = "Fix what the check found and release, or drop the post.";
 		tint = "pink";
 		icon = News01Icon;
 		action = (
@@ -377,7 +361,6 @@ function NextStep({ site }: { site: Site }) {
 	} else {
 		figure = counts.new;
 		label = plural(counts.new, "keyword to review", "keywords to review");
-		why = counts.new > 0 ? "Approve the questions worth a post. The writer works through the backlog daily." : "Research finds new questions every Monday, or run it now.";
 		tint = "orange";
 		action =
 			counts.new > 0 ? (
@@ -402,8 +385,7 @@ function NextStep({ site }: { site: Site }) {
 			);
 	}
 	return (
-		<section aria-labelledby="next-title" className="shell">
-			<ShellHeader title="Up next" titleId="next-title" />
+		<section aria-label="Up next" className="shell pt-1.5">
 			<div className="surface flex flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center">
 			<Tile icon={icon} tint={tint} size="lg" className="max-sm:hidden" />
 			<div className="min-w-0 flex-1">
@@ -411,7 +393,6 @@ function NextStep({ site }: { site: Site }) {
 					<CountUp value={figure} className="font-display text-figure text-foreground" />
 					<span className="text-title text-foreground">{label}</span>
 				</p>
-				<p className="mt-1 max-w-[60ch] text-callout text-muted-foreground">{why}</p>
 			</div>
 			<div className="shrink-0">{action}</div>
 		</div>
@@ -456,23 +437,21 @@ function Pipeline({ site }: { site: Site }) {
 	const toReview = useKeywords(site.id, "new");
 	const backlog = useKeywords(site.id, "approved");
 	const posts = usePosts(site.id);
-	const digest = useQuery({ queryKey: keys.digest(site.id), queryFn: () => api.digest(site.id), staleTime: 30_000, refetchInterval: 60_000 });
 	const newest = (states: string[]) =>
 		[...(posts.data?.posts ?? [])].filter((p) => states.includes(p.state)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 	const writing = newest(["briefed", "drafted", "checked"]);
 	const held = newest(["held"]);
 	const live = newest(["published", "refreshed"]);
-	const stages: { label: string; n: number | undefined; to: string; search?: Record<string, string>; front?: string | null; empty: string; tone?: "warning" }[] = [
-		{ label: "To review", n: counts?.new, to: "/sites/$slug/keywords", front: toReview.data?.keywords[0]?.question, empty: "Research runs on Mondays" },
-		{ label: "Backlog", n: counts?.approved, to: "/sites/$slug/keywords", search: { tab: "backlog" }, front: backlog.data?.keywords[0]?.question, empty: `The writer takes ${site.profile.dailyCap} a day` },
-		{ label: "Being written", n: posts.data ? writing.length : undefined, to: "/sites/$slug/posts", search: { tab: "drafts" }, front: writing[0]?.title, empty: "Nothing in progress" },
-		{ label: "Held", n: posts.data ? held.length : undefined, to: "/sites/$slug/posts", search: { tab: "held" }, front: held[0]?.title, empty: "Every check passed", tone: "warning" },
-		{ label: "Live", n: posts.data ? live.length : undefined, to: "/sites/$slug/posts", search: { tab: "live" }, front: live[0]?.title, empty: "Nothing published yet" },
+	const stages: { label: string; n: number | undefined; to: string; search?: Record<string, string>; front?: string | null; tone?: "warning" }[] = [
+		{ label: "To review", n: counts?.new, to: "/sites/$slug/keywords", front: toReview.data?.keywords[0]?.question },
+		{ label: "Backlog", n: counts?.approved, to: "/sites/$slug/keywords", search: { tab: "backlog" }, front: backlog.data?.keywords[0]?.question },
+		{ label: "Being written", n: posts.data ? writing.length : undefined, to: "/sites/$slug/posts", search: { tab: "drafts" }, front: writing[0]?.title },
+		{ label: "Held", n: posts.data ? held.length : undefined, to: "/sites/$slug/posts", search: { tab: "held" }, front: held[0]?.title, tone: "warning" },
+		{ label: "Live", n: posts.data ? live.length : undefined, to: "/sites/$slug/posts", search: { tab: "live" }, front: live[0]?.title },
 	];
-	const d = digest.data?.digest;
 	return (
 		<section aria-labelledby="pipeline-title" className="shell">
-			<ShellHeader title="Pipeline" titleId="pipeline-title" action={d ? <span className="truncate">Today: {d.published.length} published, {d.held.length} held, {money(d.costUsd)} spent</span> : undefined} />
+			<ShellHeader title="Pipeline" titleId="pipeline-title" />
 			{/* Phones swipe the stages sideways; wider screens show all five. */}
 			<ol className="flex snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible">
 				{stages.map((st) => (
@@ -489,7 +468,7 @@ function Pipeline({ site }: { site: Site }) {
 							) : (
 								<span className={cn("font-display text-[1.375rem] font-semibold leading-tight tracking-[-0.02em] tabular", st.tone === "warning" && st.n > 0 ? "text-warning" : "text-foreground")}>{st.n}</span>
 							)}
-							<span className="mt-0.5 line-clamp-2 text-footnote text-muted-foreground">{st.n ? (st.front ?? "") : st.empty}</span>
+							{st.n && st.front ? <span className="mt-0.5 line-clamp-2 text-footnote text-muted-foreground">{st.front}</span> : null}
 						</Link>
 					</li>
 				))}
@@ -620,15 +599,13 @@ function RunsCalendar({ site }: { site: Site }) {
 						<>
 							<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-danger" />
 							<span className="min-w-0 flex-1 truncate text-muted-foreground">
-								Last failure: <span className="text-foreground">{jobLabel(lastFailure.job)}</span>, {ago(lastFailure.finishedAt ?? lastFailure.createdAt)}
+								<span className="text-foreground">{jobLabel(lastFailure.job)}</span> failed {ago(lastFailure.finishedAt ?? lastFailure.createdAt)}
 							</span>
 							<Link to="/sites/$slug/activity" params={{ slug: site.slug }} search={{ status: "failed" } as never} className="-me-1.5 -my-0.5 shrink-0 rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-fill hover:text-foreground">
 								Show failed runs
 							</Link>
 						</>
-					) : (
-						<span className="text-muted-foreground">No failed runs in the last 200.</span>
-					)}
+					) : null}
 				</div>
 				</>
 			)}
@@ -677,12 +654,6 @@ function Spend({ site }: { site: Site }) {
 									Budget reached. Model calls stop until next month.
 								</Status>
 							) : null}
-							<dl className="mt-2.5 grid grid-cols-2 gap-x-4 text-footnote">
-								<dt className="text-muted-foreground">Daily average</dt>
-								<dt className="text-muted-foreground">Resets</dt>
-								<dd className="text-foreground tabular">{money(q.data.monthToDateUsd / Math.max(1, new Date().getDate()))}</dd>
-								<dd className="text-foreground">{new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}</dd>
-							</dl>
 						</div>
 					</div>
 					{jobs.length ? (
@@ -771,7 +742,7 @@ function RecentRuns({ site }: { site: Site }) {
 			) : q.error ? (
 				<ErrorState what="runs" onRetry={() => q.refetch()} retrying={q.isFetching} />
 			) : q.data.runs.length === 0 ? (
-				<EmptyState title="No runs yet">Scheduled jobs start once the site is live. Run one now from Run job.</EmptyState>
+				<EmptyState title="No runs yet" />
 			) : (
 				q.data.runs.map((r) => <RunRow key={r.id} run={r} titleOf={titleOf} />)
 			)}
@@ -801,14 +772,14 @@ function RunRow({ run, titleOf }: { run: Run; titleOf: (id: string) => string | 
 					{run.status === "succeeded" ? null : <Status tone={s.tone}>{s.word}</Status>}
 				</p>
 				<p className={cn("truncate text-footnote", story?.tone === "danger" ? "text-danger" : story?.tone === "warning" ? "text-warning" : "text-muted-foreground")} title={story?.text}>
-					{story?.text ?? TRIGGER_WORD[run.trigger]}
+					{story?.text}
 				</p>
 			</div>
 			<div className="shrink-0 text-end">
 				<time dateTime={at} title={fullDate(at)} className="block text-footnote leading-5 text-foreground tabular">
 					{when(at)}
 				</time>
-				<span className="block text-footnote text-muted-foreground tabular">{[took, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ") || TRIGGER_WORD[run.trigger]}</span>
+				<span className="block text-footnote text-muted-foreground tabular">{[took, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ")}</span>
 			</div>
 		</div>
 	);

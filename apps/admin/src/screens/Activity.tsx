@@ -44,7 +44,7 @@ import { keys, runsRefetchInterval, useCurrentSite, useJobs, usePosts } from "@/
 import { useDocumentTitle } from "@/lib/title";
 import { DESKTOP, useMedia } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
-import { actorWord, auditWords, duration, runErrorText, TRIGGER_WORD } from "@/lib/words";
+import { actorWord, auditWords, duration, runErrorText } from "@/lib/words";
 import { describeRun } from "@/lib/run-story";
 
 const route = getRouteApi("/_app/sites/$slug/activity");
@@ -57,7 +57,7 @@ export function Activity() {
 	if (!site)
 		return (
 			<Page title="Activity">
-				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist">Pick another site from the sidebar.</EmptyState>}
+				{error ? <ErrorState what="this site" /> : <EmptyState title="This site doesn't exist" />}
 			</Page>
 		);
 	return <ActivityScreen key={site.id} site={site} />;
@@ -93,7 +93,7 @@ function ActivityScreen({ site }: { site: Site }) {
 	);
 
 	return (
-		<Page title="Activity" subtitle={<span className="max-xl:hidden">What ran, and what changed.</span>} flush>
+		<Page title="Activity" flush>
 			{tab === "runs" ? (
 				<Runs site={site} job={job} status={status} controls={controls} onStatus={(v) => set({ ...(job ? { job } : {}), status: v })} onClear={() => set({})} />
 			) : (
@@ -259,13 +259,9 @@ function Runs({ site, job, status, controls, onStatus, onClear }: { site: Site; 
 	else if (runs.length === 0)
 		body =
 			job || status ? (
-				<EmptyState icon={Clock01Icon} title="No runs match these filters" action={<Button onClick={onClear}>Show all runs</Button>}>
-					Nothing {[status ? STATUS_OPTIONS.find((o) => o.value === status)?.label.toLowerCase() : null, job ? jobLabel(job).toLowerCase() : null].filter(Boolean).join(" ")} in the runs loaded so far. Pick another filter, or show every run.
-				</EmptyState>
+				<EmptyState icon={Clock01Icon} title="No runs match these filters" action={<Button onClick={onClear}>Show all runs</Button>} />
 			) : (
-				<EmptyState icon={Clock01Icon} title="No runs yet">
-					Scheduled jobs start once the site is live. Start one now with Run job on the Overview.
-				</EmptyState>
+				<EmptyState icon={Clock01Icon} title="No runs yet" />
 			);
 	else
 		body = (
@@ -297,8 +293,6 @@ function Runs({ site, job, status, controls, onStatus, onClear }: { site: Site; 
 							{q.isFetchingNextPage ? "Loading" : "Show older runs"}
 						</Button>
 					</div>
-				) : all.length > 0 ? (
-					<p className="pt-4 text-center text-footnote text-muted-foreground">That's every run for this site.</p>
 				) : null}
 			</div>
 		);
@@ -306,7 +300,6 @@ function Runs({ site, job, status, controls, onStatus, onClear }: { site: Site; 
 	return (
 		<SplitView
 			listLabel="Runs"
-			detailLabel="Run"
 			list={
 				<>
 					{controls}
@@ -363,7 +356,7 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 	const detailId = useId();
 	const posts = usePosts(run.siteId);
 	const story = describeRun(run, (id) => posts.data?.posts.find((p) => p.id === id)?.title ?? undefined);
-	const meta = [TRIGGER_WORD[run.trigger], d === "0 s" ? null : d, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ");
+	const meta = [d === "0 s" ? null : d, run.costUsd > 0 ? money(run.costUsd) : null].filter(Boolean).join(" · ");
 	const press = mode === "select" ? { "aria-current": selected ? ("true" as const) : undefined, onClick: onSelect } : { "aria-expanded": open, "aria-controls": detailId, onClick: () => setOpen((o) => !o) };
 	return (
 		<li data-row={run.id}>
@@ -391,7 +384,7 @@ function RunRow({ run, mode, selected, onSelect }: { run: Run; mode: "select" | 
 							{story.text}
 						</span>
 					) : null}
-					<span className="mt-0.5 block truncate text-footnote text-muted-foreground">{meta}</span>
+					{meta ? <span className="mt-0.5 block truncate text-footnote text-muted-foreground">{meta}</span> : null}
 				</span>
 				<span className="flex h-5 shrink-0 items-center">
 					<Time iso={runAt(run)} />
@@ -423,7 +416,7 @@ function RunPane({ run }: { run: Run }) {
 				<div className="min-w-0 flex-1">
 					<h2 className="text-title text-foreground">{jobLabel(run.job)}</h2>
 					<p className="text-footnote text-muted-foreground">
-						{TRIGGER_WORD[run.trigger]} · <time dateTime={runAt(run)}>{fullDate(runAt(run))}</time>
+						<time dateTime={runAt(run)}>{fullDate(runAt(run))}</time>
 					</p>
 				</div>
 				<Status tone={s.tone}>{s.word}</Status>
@@ -557,9 +550,7 @@ function Audit({ site, controls }: { site: Site; controls: ReactNode }) {
 	else if (q.error) body = <ErrorState what="the audit log" onRetry={() => q.refetch()} retrying={q.isFetching} />;
 	else if (entries.length === 0)
 		body = (
-			<EmptyState icon={Clock01Icon} title="Nothing recorded yet">
-				Publishing, unpublishing and settings changes show up here, with who made them.
-			</EmptyState>
+			<EmptyState icon={Clock01Icon} title="Nothing recorded yet" />
 		);
 	else
 		body = (
@@ -587,7 +578,6 @@ function Audit({ site, controls }: { site: Site; controls: ReactNode }) {
 	return (
 		<SplitView
 			listLabel="Audit log"
-			detailLabel="Change"
 			list={
 				<>
 					{controls}
